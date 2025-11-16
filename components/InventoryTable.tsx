@@ -1,0 +1,323 @@
+// components/InventoryTable.tsx
+'use client';
+
+import { useEffect, useState } from 'react';
+
+type InventoryLot = {
+  buyDatetime: string; // ISO string
+  buyPrice: number;
+  originalQuantity: number;
+  remainingQuantity: number;
+};
+
+export type InventorySummary = {
+  ticker: string;
+  totalRemaining: number;
+  avgBuyPrice: number;
+  lots: InventoryLot[];
+  initialCurrentPrice?: number | null;
+  initialUpdatedAt?: string | null;
+};
+
+type Props = {
+  summaries: InventorySummary[];
+};
+
+type RowPriceState = {
+  value: string;
+  updatedAt: string | null;
+  saving: boolean;
+  error: string | null;
+};
+
+export default function InventoryTable({ summaries }: Props) {
+  const [selected, setSelected] = useState<InventorySummary | null>(null);
+
+  const [priceState, setPriceState] = useState<Record<string, RowPriceState>>(
+    () => {
+      const initial: Record<string, RowPriceState> = {};
+      for (const s of summaries) {
+        initial[s.ticker] = {
+          value:
+            s.initialCurrentPrice != null
+              ? String(s.initialCurrentPrice)
+              : '',
+          updatedAt: s.initialUpdatedAt ?? null,
+          saving: false,
+          error: null,
+        };
+      }
+      return initial;
+    },
+  );
+
+  // Sync if summaries change (e.g. new ticker appears)
+  useEffect(() => {
+    setPriceState((prev) => {
+      const next: Record<string, RowPriceState> = { ...prev };
+      for (const s of summaries) {
+        if (!next[s.ticker]) {
+          next[s.ticker] = {
+            value:
+              s.initialCurrentPrice != null
+                ? String(s.initialCurrentPrice)
+                : '',
+            updatedAt: s.initialUpdatedAt ?? null,
+            saving: false,
+            error: null,
+          };
+        }
+      }
+      // Remove rows that disappeared
+      const tickers = new Set(summaries.map((s) => s.ticker));
+      for (const key of Object.keys(next)) {
+        if (!tickers.has(key)) {
+          delete next[key];
+        }
+      }
+      return next;
+    });
+  }, [summaries]);
+
+  const hasData = summaries && summaries.length > 0;
+
+  function handlePriceChange(ticker: string, value: string) {
+    setPriceState((prev) => ({
+      ...prev,
+      [ticker]: {
+        ...(prev[ticker] ?? {
+          value: '',
+          updatedAt: null,
+          saving: false,
+          error: null,
+        }),
+        value,
+        error: null,
+      },
+    }));
+  }
+
+  async function handleSavePrice(ticker: string) {
+    const state = priceState[ticker];
+    if (!state) return;
+
+    const num = Number(state.value);
+    if (!Number.isFinite(num) || num <= 0) {
+      setPriceState((prev) => ({
+        ...prev,
+        [ticker]: {
+          ...state,
+          error: 'Price must be a positive number.',
+        },
+      }));
+      return;
+    }
+
+    try {
+      setPriceState((prev) => ({
+        ...prev,
+        [ticker]: { ...state, saving: true, error: null },
+      }));
+
+      const res = await fetch('/api/positions/current-prices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ticker, price: num }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Failed to save price');
+      }
+
+      setPriceState((prev) => ({
+        ...prev,
+        [ticker]: {
+          value: String(data.price),
+          updatedAt: data.updatedAt,
+          saving: false,
+          error: null,
+        },
+      }));
+    } catch (err: any) {
+      setPriceState((prev) => ({
+        ...prev,
+        [ticker]: {
+          ...state,
+          saving: false,
+          error: err.message || 'Error saving price.',
+        },
+      }));
+    }
+  }
+
+  function formatUpdatedAt(updatedAt: string | null) {
+    if (!updatedAt) return 'Not set';
+    const d = new Date(updatedAt);
+    return `Last updated: ${d.toLocaleString()}`;
+  }
+
+  function computePnl(row: InventorySummary): { text: string; className: string } {
+    const ps = priceState[row.ticker];
+    if (!ps || !ps.value) {
+      return { text: '—', className: '' };
+    }
+    const num = Number(ps.value);
+    if (!Number.isFinite(num)) {
+      return { text: '—', className: '' };
+    }
+    const pnl = (num - row.avgBuyPrice) * row.totalRemaining;
+    const text = pnl.toFixed(2);
+    let className = '';
+    if (pnl > 0) className = 'text-green-600 font-semibold';
+    else if (pnl < 0) className = 'text-red-600 font-semibold';
+    return { text, className };
+  }
+
+  return (
+    <>
+      {!hasData ? (
+        <p className="text-sm text-white">
+          No open inventory. Add some BUY trades to see positions here.
+        </p>
+      ) : (
+        <div className="overflow-x-auto text-sm">
+          <table className="min-w-full border-collapse">
+            <thead>
+              <tr className="border-b bg-gray-50">
+                <th className="text-left py-2 px-2">Ticker</th>
+                <th className="text-right py-2 px-2">Total Remaining Qty</th>
+                <th className="text-right py-2 px-2">Avg Buy Price</th>
+                <th className="text-right py-2 px-2">Current Price</th>
+                <th className="text-right py-2 px-2">Unrealized PnL</th>
+              </tr>
+            </thead>
+            <tbody>
+              {summaries.map((row) => {
+                const ps = priceState[row.ticker];
+                const pnlInfo = computePnl(row);
+
+                return (
+                  <tr key={row.ticker} className="border-b last:border-0">
+                    <td className="py-2 px-2 font-mono">
+                      <button
+                        type="button"
+                        onClick={() => setSelected(row)}
+                        className="underline hover:text-blue-600"
+                      >
+                        {row.ticker}
+                      </button>
+                    </td>
+                    <td className="py-2 px-2 text-right">
+                      {row.totalRemaining}
+                    </td>
+                    <td className="py-2 px-2 text-right">
+                      {row.avgBuyPrice.toFixed(4)}
+                    </td>
+                    <td className="py-2 px-2 text-right align-top">
+                      <div className="flex flex-col items-end gap-1">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            step="any"
+                            min="0"
+                            value={ps?.value ?? ''}
+                            onChange={(e) =>
+                              handlePriceChange(row.ticker, e.target.value)
+                            }
+                            className="w-24 border rounded px-1 py-0.5 text-xs text-right"
+                            placeholder="Price"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleSavePrice(row.ticker)}
+                            disabled={ps?.saving}
+                            className="px-2 py-0.5 text-xs rounded border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-60"
+                          >
+                            {ps?.saving ? 'Saving…' : 'Save'}
+                          </button>
+                        </div>
+                        <div className="text-[10px] text-white">
+                          {formatUpdatedAt(ps?.updatedAt ?? null)}
+                        </div>
+                        {ps?.error && (
+                          <div className="text-[10px] text-red-600">
+                            {ps.error}
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-2 px-2 text-right">
+                      <span className={pnlInfo.className}>
+                        {pnlInfo.text}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Modal for detailed lots */}
+      {selected && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/40"
+          onClick={() => setSelected(null)}
+        >
+          <div
+            className="bg-white rounded-lg shadow-lg max-w-xl w-full mx-4 p-4 text-sm"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-base font-semibold">
+                {selected.ticker} – Lot Details
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                className="text-xs px-2 py-1 rounded border border-gray-300 hover:bg-gray-50"
+              >
+                Close
+              </button>
+            </div>
+            <p className="text-xs text-gray-500 mb-2">
+              Showing each BUY lot with original and remaining quantity.
+            </p>
+            <div className="overflow-x-auto">
+              <table className="min-w-full border-collapse text-xs">
+                <thead>
+                  <tr className="border-b bg-gray-50">
+                    <th className="text-left py-1 px-2">Buy Date</th>
+                    <th className="text-right py-1 px-2">Buy Price</th>
+                    <th className="text-right py-1 px-2">Original Qty</th>
+                    <th className="text-right py-1 px-2">Remaining Qty</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selected.lots.map((lot, idx) => (
+                    <tr key={idx} className="border-b last:border-0">
+                      <td className="py-1 px-2">
+                        {new Date(lot.buyDatetime).toLocaleString()}
+                      </td>
+                      <td className="py-1 px-2 text-right">
+                        {lot.buyPrice}
+                      </td>
+                      <td className="py-1 px-2 text-right">
+                        {lot.originalQuantity}
+                      </td>
+                      <td className="py-1 px-2 text-right">
+                        {lot.remainingQuantity}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
