@@ -18,23 +18,23 @@ export default function RootLayout({
       <body className="bg-slate-100 text-slate-900">
         <div className="min-h-screen flex flex-col">
           {/* Top navigation */}
-          <header className="border-b bg-white">
+          <header className="border-b bg-black">
             <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
               <Link href="/" className="text-sm font-semibold">
                 Lot Tracker
               </Link>
               <nav className="flex items-center gap-4 text-sm">
                 <Link
-                  href="/trades"
+                  href="/dashboard"
                   className="hover:text-blue-600"
                 >
-                  Trades
+                  Dashboard
                 </Link>
                 <Link
-                  href="/unrealized"
+                  href="/history"
                   className="hover:text-blue-600"
                 >
-                  Unrealized PnL
+                  History
                 </Link>
               </nav>
             </div>

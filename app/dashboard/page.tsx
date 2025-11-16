@@ -1,25 +1,14 @@
-// app/trades/page.tsx
+// app/dashboard/page.tsx
 import { prisma } from '@/lib/db';
 import AddTradePanel from '@/components/AddTradePanel';
 import InventoryTable, {
   InventorySummary,
 } from '@/components/InventoryTable';
+import { formatNumber, formatQuantity } from '@/lib/format';
 
 const DEFAULT_USER_ID = 'user_default';
 
-// local type matching your Trade model shape
-type TradeRow = {
-  id: string;
-  userId: string;
-  ticker: string;
-  side: 'BUY' | 'SELL';
-  quantity: number;
-  price: number;
-  datetime: Date;
-  fees: number | null;
-  notes: string | null;
-};
-
+// local type for realized rows
 type RealizedRow = {
   ticker: string;
   quantity: number;
@@ -38,21 +27,15 @@ type InventoryLotForClient = {
   remainingQuantity: number;
 };
 
-// Force dynamic because we're hitting the DB
 export const dynamic = 'force-dynamic';
 
-export default async function TradesPage() {
-  // Fetch base data SEQUENTIALLY to be nicer to Supabase's 1-connection pooler
-  const tradesRaw = await prisma.trade.findMany({
-    where: { userId: DEFAULT_USER_ID },
-    orderBy: { datetime: 'desc' },
-  });
-
+export default async function DashboardPage() {
+  // Fetch base data SEQUENTIALLY (Supabase free pool is tiny)
   const buysWithMatchesRaw = await prisma.trade.findMany({
     where: { userId: DEFAULT_USER_ID, side: 'BUY' },
     orderBy: { datetime: 'asc' },
     include: {
-      buyMatches: true, // LotMatch[] where this trade is the buy side
+      buyMatches: true,
     },
   });
 
@@ -67,8 +50,6 @@ export default async function TradesPage() {
       sellTrade: true,
     },
   });
-
-  const trades = tradesRaw as TradeRow[];
 
   // --- Inventory lots (per BUY) ---
   const inventoryLotsRaw = (buysWithMatchesRaw as any[]).flatMap((buy: any) => {
@@ -171,9 +152,8 @@ export default async function TradesPage() {
         };
       });
     } catch (err) {
-      // If the pool times out or anything else goes wrong, just log and continue
       console.error('Error loading ticker prices:', err);
-      // inventorySummaries stays without current price info (UI will just show empty inputs)
+      // If this fails we just show empty price inputs
     }
   }
 
@@ -206,26 +186,18 @@ export default async function TradesPage() {
   return (
     <main className="min-h-screen px-4 py-8 max-w-4xl mx-auto space-y-8">
       <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold">Trades</h1>
-        <p className="text-sm text-white">
-          Track buys and sells by lot. Inventory shows your open (unrealized) lots;
-          realized section shows closed portions with PnL.
-        </p>
+        <h1 className="text-2xl font-semibold">Dashboard</h1>
       </header>
 
       {/* Add Trade panel (Buy vs Sell forms) */}
-      <section className="p-4 border rounded-md shadow-sm bg-white">
-        <h2 className="text-lg font-medium mb-3">Add Trade</h2>
-        <AddTradePanel />
-      </section>
+      <section className="flex justify-center my-4">
+      <AddTradePanel />
+    </section>
 
       {/* Inventory / Unrealized */}
       <section>
         <div className="flex items-center justify-between mb-2">
           <h2 className="text-lg font-medium">Inventory (Unrealized)</h2>
-          <p className="text-xs text-white">
-            Summary per ticker. Set a current price to see unrealized PnL.
-          </p>
         </div>
         <InventoryTable summaries={inventorySummaries} />
       </section>
@@ -245,20 +217,20 @@ export default async function TradesPage() {
                   : 'font-semibold'
               }
             >
-              {totalRealizedPnl.toFixed(2)}
+              {formatNumber(totalRealizedPnl, 2)}
             </span>
           </div>
         </div>
         {realizedRows.length === 0 ? (
-          <p className="text-sm text-white">
-            No realized PnL yet. When you sell and allocate lots, closed portions
-            will appear here.
+          <p className="text-sm text-gray-500">
+            No realized PnL yet. When you sell and allocate lots, closed
+            portions will appear here.
           </p>
         ) : (
           <div className="overflow-x-auto text-sm">
             <table className="min-w-full border-collapse">
               <thead>
-                <tr className="border-b bg-gray-50">
+                <tr className="border-b bg-black">
                   <th className="text-left py-2 px-2">Ticker</th>
                   <th className="text-left py-2 px-2">Buy Date</th>
                   <th className="text-right py-2 px-2">Buy Price</th>
@@ -273,14 +245,14 @@ export default async function TradesPage() {
                   <tr key={idx} className="border-b last:border-0">
                     <td className="py-2 px-2 font-mono">{r.ticker}</td>
                     <td className="py-2 px-2">
-                      {r.buyDatetime.toLocaleString()}
+                      {r.buyDatetime.toLocaleDateString()}
                     </td>
-                    <td className="py-2 px-2 text-right">{r.buyPrice}</td>
+                    <td className="py-2 px-2 text-right">{formatNumber(r.buyPrice, 4)}</td>
                     <td className="py-2 px-2">
-                      {r.sellDatetime.toLocaleString()}
+                      {r.sellDatetime.toLocaleDateString()}
                     </td>
-                    <td className="py-2 px-2 text-right">{r.sellPrice}</td>
-                    <td className="py-2 px-2 text-right">{r.quantity}</td>
+                    <td className="py-2 px-2 text-right">{formatNumber(r.sellPrice, 4)}</td>
+                    <td className="py-2 px-2 text-right">{formatQuantity(r.quantity)}</td>
                     <td className="py-2 px-2 text-right">
                       <span
                         className={
@@ -291,62 +263,9 @@ export default async function TradesPage() {
                             : ''
                         }
                       >
-                        {r.pnl.toFixed(2)}
+                        {formatNumber(r.pnl, 2)}
                       </span>
                     </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {/* All trades / raw ledger */}
-      <section>
-        <h2 className="text-lg font-medium mb-3">All Trades</h2>
-        {trades.length === 0 ? (
-          <p className="text-sm text-white">
-            No trades yet. Add your first trade above.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-sm border-collapse">
-              <thead>
-                <tr className="border-b bg-gray-50">
-                  <th className="text-left py-2 px-2">Date/Time</th>
-                  <th className="text-left py-2 px-2">Ticker</th>
-                  <th className="text-left py-2 px-2">Side</th>
-                  <th className="text-right py-2 px-2">Quantity</th>
-                  <th className="text-right py-2 px-2">Price</th>
-                  <th className="text-right py-2 px-2">Fees</th>
-                  <th className="text-left py-2 px-2">Notes</th>
-                </tr>
-              </thead>
-              <tbody>
-                {trades.map((t) => (
-                  <tr key={t.id} className="border-b last:border-0">
-                    <td className="py-2 px-2">
-                      {new Date(t.datetime).toLocaleString()}
-                    </td>
-                    <td className="py-2 px-2 font-mono">{t.ticker}</td>
-                    <td className="py-2 px-2">
-                      <span
-                        className={
-                          t.side === 'BUY'
-                            ? 'text-green-600 font-semibold'
-                            : 'text-red-600 font-semibold'
-                        }
-                      >
-                        {t.side}
-                      </span>
-                    </td>
-                    <td className="py-2 px-2 text-right">{t.quantity}</td>
-                    <td className="py-2 px-2 text-right">{t.price}</td>
-                    <td className="py-2 px-2 text-right">
-                      {t.fees != null ? t.fees : '—'}
-                    </td>
-                    <td className="py-2 px-2">{t.notes ?? ''}</td>
                   </tr>
                 ))}
               </tbody>

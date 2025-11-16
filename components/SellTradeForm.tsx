@@ -299,7 +299,7 @@ export default function SellTradeForm() {
           <select
             value={selectedTicker}
             onChange={(e) => setSelectedTicker(e.target.value)}
-            className="w-full border rounded px-2 py-1 text-sm"
+            className="w-full border rounded px-2 py-1 text-sm bg-black"
             disabled={loadingTickers}
           >
             <option value="">{loadingTickers ? 'Loading...' : 'Select ticker'}</option>

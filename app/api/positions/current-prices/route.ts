@@ -30,7 +30,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const record = await prisma.tickerPrice.upsert({
+    const record = await (prisma as any).tickerPrice.upsert({
       where: {
         userId_ticker: {
           userId: DEFAULT_USER_ID,

@@ -2,6 +2,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { formatNumber, formatQuantity } from '@/lib/format';
 
 type InventoryLot = {
   buyDatetime: string; // ISO string
@@ -154,7 +155,7 @@ export default function InventoryTable({ summaries }: Props) {
   function formatUpdatedAt(updatedAt: string | null) {
     if (!updatedAt) return 'Not set';
     const d = new Date(updatedAt);
-    return `Last updated: ${d.toLocaleString()}`;
+    return `Last updated: ${d.toLocaleDateString()}`;
   }
 
   function computePnl(row: InventorySummary): { text: string; className: string } {
@@ -167,7 +168,7 @@ export default function InventoryTable({ summaries }: Props) {
       return { text: '—', className: '' };
     }
     const pnl = (num - row.avgBuyPrice) * row.totalRemaining;
-    const text = pnl.toFixed(2);
+    const text = formatNumber(pnl, 2);
     let className = '';
     if (pnl > 0) className = 'text-green-600 font-semibold';
     else if (pnl < 0) className = 'text-red-600 font-semibold';
@@ -184,7 +185,7 @@ export default function InventoryTable({ summaries }: Props) {
         <div className="overflow-x-auto text-sm">
           <table className="min-w-full border-collapse">
             <thead>
-              <tr className="border-b bg-gray-50">
+              <tr className="border-b bg-black">
                 <th className="text-left py-2 px-2">Ticker</th>
                 <th className="text-right py-2 px-2">Total Remaining Qty</th>
                 <th className="text-right py-2 px-2">Avg Buy Price</th>
@@ -209,10 +210,10 @@ export default function InventoryTable({ summaries }: Props) {
                       </button>
                     </td>
                     <td className="py-2 px-2 text-right">
-                      {row.totalRemaining}
+                      {formatQuantity(row.totalRemaining)}
                     </td>
                     <td className="py-2 px-2 text-right">
-                      {row.avgBuyPrice.toFixed(4)}
+                      {formatNumber(row.avgBuyPrice, 2)}
                     </td>
                     <td className="py-2 px-2 text-right align-top">
                       <div className="flex flex-col items-end gap-1">
@@ -232,7 +233,7 @@ export default function InventoryTable({ summaries }: Props) {
                             type="button"
                             onClick={() => handleSavePrice(row.ticker)}
                             disabled={ps?.saving}
-                            className="px-2 py-0.5 text-xs rounded border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-60"
+                            className="px-2 py-0.5 text-xs rounded border border-gray-300 bg-gray hover:bg-black disabled:opacity-60"
                           >
                             {ps?.saving ? 'Saving…' : 'Save'}
                           </button>
@@ -267,7 +268,7 @@ export default function InventoryTable({ summaries }: Props) {
           onClick={() => setSelected(null)}
         >
           <div
-            className="bg-white rounded-lg shadow-lg max-w-xl w-full mx-4 p-4 text-sm"
+            className="bg-black rounded-lg shadow-lg max-w-xl w-full mx-4 p-4 text-sm"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-2">
@@ -277,18 +278,15 @@ export default function InventoryTable({ summaries }: Props) {
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                className="text-xs px-2 py-1 rounded border border-gray-300 hover:bg-gray-50"
+                className="text-xs px-2 py-1 rounded border border-gray-300 hover:bg-black"
               >
                 Close
               </button>
             </div>
-            <p className="text-xs text-gray-500 mb-2">
-              Showing each BUY lot with original and remaining quantity.
-            </p>
             <div className="overflow-x-auto">
               <table className="min-w-full border-collapse text-xs">
                 <thead>
-                  <tr className="border-b bg-gray-50">
+                  <tr className="border-b ">
                     <th className="text-left py-1 px-2">Buy Date</th>
                     <th className="text-right py-1 px-2">Buy Price</th>
                     <th className="text-right py-1 px-2">Original Qty</th>
@@ -302,13 +300,13 @@ export default function InventoryTable({ summaries }: Props) {
                         {new Date(lot.buyDatetime).toLocaleString()}
                       </td>
                       <td className="py-1 px-2 text-right">
-                        {lot.buyPrice}
+                        {formatNumber(lot.buyPrice, 4)}
                       </td>
                       <td className="py-1 px-2 text-right">
-                        {lot.originalQuantity}
+                        {formatQuantity(lot.originalQuantity)}
                       </td>
                       <td className="py-1 px-2 text-right">
-                        {lot.remainingQuantity}
+                        {formatQuantity(lot.remainingQuantity)}
                       </td>
                     </tr>
                   ))}
