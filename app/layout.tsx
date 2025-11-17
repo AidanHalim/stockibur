@@ -31,6 +31,12 @@ export default function RootLayout({
                   Dashboard
                 </Link>
                 <Link
+                  href="/analytics"
+                  className="hover:text-blue-600"
+                >
+                  Analytics
+                </Link>
+                <Link
                   href="/history"
                   className="hover:text-blue-600"
                 >

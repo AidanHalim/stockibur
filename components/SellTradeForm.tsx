@@ -398,7 +398,7 @@ export default function SellTradeForm() {
           <div className="overflow-x-auto text-xs">
             <table className="min-w-full border-collapse">
               <thead>
-                <tr className="border-b bg-gray-50">
+                <tr className="border-b bg-black">
                   <th className="text-left py-1 px-2">Buy Date</th>
                   <th className="text-right py-1 px-2">Buy Price</th>
                   <th className="text-right py-1 px-2">Remaining Qty</th>

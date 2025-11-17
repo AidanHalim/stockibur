@@ -245,13 +245,13 @@ export default async function DashboardPage() {
                   <tr key={idx} className="border-b last:border-0">
                     <td className="py-2 px-2 font-mono">{r.ticker}</td>
                     <td className="py-2 px-2">
-                      {r.buyDatetime.toLocaleDateString()}
+                      {r.buyDatetime.toLocaleString()}
                     </td>
-                    <td className="py-2 px-2 text-right">{formatNumber(r.buyPrice, 4)}</td>
+                    <td className="py-2 px-2 text-right">{formatNumber(r.buyPrice, 2)}</td>
                     <td className="py-2 px-2">
-                      {r.sellDatetime.toLocaleDateString()}
+                      {r.sellDatetime.toLocaleString()}
                     </td>
-                    <td className="py-2 px-2 text-right">{formatNumber(r.sellPrice, 4)}</td>
+                    <td className="py-2 px-2 text-right">{formatNumber(r.sellPrice, 2)}</td>
                     <td className="py-2 px-2 text-right">{formatQuantity(r.quantity)}</td>
                     <td className="py-2 px-2 text-right">
                       <span
