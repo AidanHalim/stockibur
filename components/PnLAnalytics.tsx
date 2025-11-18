@@ -1,7 +1,7 @@
 // components/PnLAnalytics.tsx
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { formatNumber, formatQuantity } from '@/lib/format';
 
 type RealizedTrade = {
@@ -39,11 +39,24 @@ export default function PnLAnalytics({ data }: Props) {
     [data, timeframe],
   );
 
+  const tableBuckets = useMemo(
+    () => [...buckets].sort((a, b) => b.key.localeCompare(a.key)),
+    [buckets],
+  );
+
   const total = buckets.reduce((sum, b) => sum + b.pnl, 0);
   const maxAbs = buckets.reduce(
     (max, b) => Math.max(max, Math.abs(b.pnl)),
     0,
   );
+
+  const chartRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (chartRef.current) {
+      chartRef.current.scrollLeft = chartRef.current.scrollWidth;
+    }
+  }, [buckets, timeframe]);
 
   return (
     <>
@@ -91,7 +104,10 @@ export default function PnLAnalytics({ data }: Props) {
           </p>
         ) : (
           <div className="border rounded-md p-3 bg-black">
-            <div className="h-48 flex items-end gap-2 overflow-x-auto pb-4">
+            <div 
+              ref={chartRef}
+              className="h-48 flex items-end gap-2 overflow-x-auto pb-4"
+            >
               {buckets.map((b) => {
                 const abs = Math.abs(b.pnl);
                 const height =
@@ -134,7 +150,7 @@ export default function PnLAnalytics({ data }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {buckets.map((b) => (
+                {tableBuckets.map((b) => (
                   <tr
                     key={b.key}
                     className="border-b last:border-0 hover:bg-gray-800 cursor-pointer"
@@ -212,12 +228,12 @@ export default function PnLAnalytics({ data }: Props) {
                         <td className="py-1 px-2">
                           {new Date(
                             t.buyDatetime,
-                          ).toLocaleDateString('id-ID')}
+                          ).toLocaleDateString('en-UK')}
                         </td>
                         <td className="py-1 px-2">
                           {new Date(
                             t.sellDatetime,
-                          ).toLocaleDateString('id-ID')}
+                          ).toLocaleDateString('en-UK')}
                         </td>
                         <td className="py-1 px-2 text-right">
                           {formatQuantity(t.quantity)}
@@ -330,7 +346,7 @@ function buildBuckets(data: RealizedTrade[], tf: Timeframe): Bucket[] {
     bucket.trades.push(t);
   }
 
-  return buckets;
+  return buckets.sort((a, b) => a.key.localeCompare(b.key));
 }
 
 /**
@@ -470,7 +486,7 @@ function makeBucketKeyAndLabel(
       day,
     ).padStart(2, '0')}`;
 
-    const label = d.toLocaleDateString('id-ID', {
+    const label = d.toLocaleDateString('en-UK', {
       day: '2-digit',
       month: 'short',
       year: '2-digit',
@@ -493,12 +509,12 @@ function makeBucketKeyAndLabel(
     // Long label: date range "04 Nov – 10 Nov 2025"
     const { start, end } = getWeekRange(d);
 
-    const startLabel = start.toLocaleDateString('id-ID', {
+    const startLabel = start.toLocaleDateString('en-UK', {
       day: '2-digit',
       month: 'short',
     });
 
-    const endLabel = end.toLocaleDateString('id-ID', {
+    const endLabel = end.toLocaleDateString('en-UK', {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
@@ -511,7 +527,7 @@ function makeBucketKeyAndLabel(
 
   if (tf === 'monthly') {
     const key = `${y}-${String(m + 1).padStart(2, '0')}`;
-    const label = d.toLocaleDateString('id-ID', {
+    const label = d.toLocaleDateString('en-UK', {
       month: 'short',
       year: 'numeric',
     });
