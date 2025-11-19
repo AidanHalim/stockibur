@@ -2,17 +2,14 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 
 export default function LoginPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState(''); // treating as username
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-
-  const from = searchParams.get('from') || '/dashboard';
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -23,7 +20,7 @@ export default function LoginPage() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: username, password }), // still "email" in API
       });
 
       const data = await res.json();
@@ -33,7 +30,8 @@ export default function LoginPage() {
         return;
       }
 
-      router.push(from);
+      // For now always go to dashboard
+      router.push('/dashboard');
     } catch (err: any) {
       setError(err.message ?? 'Login failed');
       setLoading(false);
@@ -53,16 +51,16 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="space-y-1 text-sm">
-            <label className="block text-gray-700" htmlFor="email">
+            <label className="block text-gray-700" htmlFor="username">
               Username
             </label>
             <input
-              id="email"
+              id="username"
               type="text"
               autoComplete="username"
               className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-500 text-black"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
               required
             />
           </div>
