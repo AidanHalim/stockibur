@@ -131,11 +131,16 @@ export default function InventoryTable({ summaries }: Props) {
         throw new Error(data.error || 'Failed to save price');
       }
 
+      const record = data.tickerPrice;
+      if (!record) {
+        throw new Error('Missing tickerPrice in response');
+      }
+
       setPriceState((prev) => ({
         ...prev,
         [ticker]: {
-          value: String(data.price),
-          updatedAt: data.updatedAt,
+          value: String(record.price),
+          updatedAt: record.updatedAt ?? new Date().toISOString(),
           saving: false,
           error: null,
         },
@@ -158,22 +163,58 @@ export default function InventoryTable({ summaries }: Props) {
     return `Last updated: ${d.toLocaleDateString()}`;
   }
 
-  function computePnl(row: InventorySummary): { text: string; className: string } {
+  function computePnl(
+    row: InventorySummary,
+  ): { text: string; roiText: string | null; className: string } {
     const ps = priceState[row.ticker];
     if (!ps || !ps.value) {
-      return { text: '—', className: '' };
+      return { text: '—', roiText: null, className: '' };
     }
-    const num = Number(ps.value);
-    if (!Number.isFinite(num)) {
-      return { text: '—', className: '' };
+    const curr = Number(ps.value);
+    if (!Number.isFinite(curr) || row.avgBuyPrice <= 0) {
+      return { text: '—', roiText: null, className: '' };
     }
-    const pnl = (num - row.avgBuyPrice) * row.totalRemaining;
+
+    const pnl = (curr - row.avgBuyPrice) * row.totalRemaining;
+    const roi = ((curr - row.avgBuyPrice) / row.avgBuyPrice) * 100;
+
     const text = formatNumber(pnl, 2);
+    const roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
+
     let className = '';
     if (pnl > 0) className = 'text-green-600 font-semibold';
     else if (pnl < 0) className = 'text-red-600 font-semibold';
-    return { text, className };
+
+    return { text, roiText, className };
   }
+
+
+  function computeLotPnl(
+    lot: InventoryLot,
+    ticker: string,
+  ): { text: string; roiText: string | null; className: string } {
+    const ps = priceState[ticker];
+    if (!ps || !ps.value) {
+      return { text: '—', roiText: null, className: '' };
+    }
+    const curr = Number(ps.value);
+    if (!Number.isFinite(curr) || lot.buyPrice <= 0) {
+      return { text: '—', roiText: null, className: '' };
+    }
+
+    const pnl = (curr - lot.buyPrice) * lot.remainingQuantity;
+    const roi = ((curr - lot.buyPrice) / lot.buyPrice) * 100;
+
+    const text = formatNumber(pnl, 2);
+    const roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
+
+    let className = '';
+    if (pnl > 0) className = 'text-green-600 font-semibold';
+    else if (pnl < 0) className = 'text-red-600 font-semibold';
+
+    return { text, roiText, className };
+  }
+
 
   return (
     <>
@@ -251,6 +292,7 @@ export default function InventoryTable({ summaries }: Props) {
                     <td className="py-2 px-2 text-right">
                       <span className={pnlInfo.className}>
                         {pnlInfo.text}
+                        {pnlInfo.roiText && pnlInfo.text !== '—' && ` (${pnlInfo.roiText})`}
                       </span>
                     </td>
                   </tr>
@@ -260,6 +302,7 @@ export default function InventoryTable({ summaries }: Props) {
           </table>
         </div>
       )}
+      
 
       {/* Modal for detailed lots */}
       {selected && (
@@ -286,30 +329,41 @@ export default function InventoryTable({ summaries }: Props) {
             <div className="overflow-x-auto">
               <table className="min-w-full border-collapse text-xs">
                 <thead>
-                  <tr className="border-b ">
+                  <tr className="border-b">
                     <th className="text-left py-1 px-2">Buy Date</th>
                     <th className="text-right py-1 px-2">Buy Price</th>
                     <th className="text-right py-1 px-2">Original Qty</th>
                     <th className="text-right py-1 px-2">Remaining Qty</th>
+                    <th className="text-right py-1 px-2">Unrealized PnL</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {selected.lots.map((lot, idx) => (
-                    <tr key={idx} className="border-b last:border-0">
-                      <td className="py-1 px-2">
-                        {new Date(lot.buyDatetime).toLocaleString()}
-                      </td>
-                      <td className="py-1 px-2 text-right">
-                        {formatNumber(lot.buyPrice, 4)}
-                      </td>
-                      <td className="py-1 px-2 text-right">
-                        {formatQuantity(lot.originalQuantity)}
-                      </td>
-                      <td className="py-1 px-2 text-right">
-                        {formatQuantity(lot.remainingQuantity)}
-                      </td>
-                    </tr>
-                  ))}
+                  {selected.lots.map((lot, idx) => {
+                    const pnlInfo = computeLotPnl(lot, selected.ticker);
+
+                    return (
+                      <tr key={idx} className="border-b last:border-0">
+                        <td className="py-1 px-2">
+                          {new Date(lot.buyDatetime).toLocaleString()}
+                        </td>
+                        <td className="py-1 px-2 text-right">
+                          {formatNumber(lot.buyPrice, 2)}
+                        </td>
+                        <td className="py-1 px-2 text-right">
+                          {formatQuantity(lot.originalQuantity)}
+                        </td>
+                        <td className="py-1 px-2 text-right">
+                          {formatQuantity(lot.remainingQuantity)}
+                        </td>
+                        <td className="py-1 px-2 text-right">
+                          <span className={pnlInfo.className}>
+                            {pnlInfo.text}
+                            {pnlInfo.roiText && pnlInfo.text !== '—' && ` (${pnlInfo.roiText})`}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

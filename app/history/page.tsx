@@ -4,8 +4,6 @@ import { getCurrentUserId } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { formatNumber, formatQuantity } from '@/lib/format';
 
-const DEFAULT_USER_ID = 'user_default';
-
 type TradeRow = {
   id: string;
   userId: string;
@@ -75,7 +73,7 @@ export default async function HistoryPage() {
                       </span>
                     </td>
                     <td className="py-2 px-2 text-right">{formatQuantity(t.quantity)}</td>
-                    <td className="py-2 px-2 text-right">{formatNumber(t.price, 4)}</td>
+                    <td className="py-2 px-2 text-right">{formatNumber(t.price, 2)}</td>
                     <td className="py-2 px-2 text-right">
                       {t.fees != null ? formatNumber(t.fees, 2) : '—'}
                     </td>

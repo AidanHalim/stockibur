@@ -1,7 +1,7 @@
 // app/api/lot-matches/route.ts
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { ensureDefaultUser, DEFAULT_USER_ID } from '@/lib/users';
+import { getCurrentUserId } from '@/lib/auth';
 
 type Allocation = {
   buyTradeId: string;
@@ -10,6 +10,14 @@ type Allocation = {
 
 export async function POST(req: Request) {
   try {
+    const userId = await getCurrentUserId();
+    if (!userId) {
+      return NextResponse.json(
+        { ok: false, error: 'Unauthorized' },
+        { status: 401 },
+      );
+    }
+
     const body = await req.json();
     const { sellTradeId, allocations } = body as {
       sellTradeId?: string;
@@ -22,8 +30,6 @@ export async function POST(req: Request) {
         { status: 400 },
       );
     }
-
-    await ensureDefaultUser();
 
     // Load sell trade with existing matches
     const sellTrade = await prisma.trade.findUnique({
@@ -38,9 +44,10 @@ export async function POST(req: Request) {
       );
     }
 
-    if (sellTrade.userId !== DEFAULT_USER_ID) {
+    // Must belong to the current logged-in user
+    if (sellTrade.userId !== userId) {
       return NextResponse.json(
-        { ok: false, error: 'Sell trade does not belong to the default user' },
+        { ok: false, error: 'Sell trade does not belong to the current user' },
         { status: 403 },
       );
     }
@@ -54,10 +61,10 @@ export async function POST(req: Request) {
 
     // Remaining quantity on sell trade
     const alreadyMatchedSellQty = sellTrade.sellMatches.reduce(
-      (sum, m) => sum + m.quantity,
+      (sum, m) => sum + Number(m.quantity),
       0,
     );
-    const sellRemaining = sellTrade.quantity - alreadyMatchedSellQty;
+    const sellRemaining = Number(sellTrade.quantity) - alreadyMatchedSellQty;
 
     if (sellRemaining <= 0) {
       return NextResponse.json(
@@ -78,7 +85,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // IMPORTANT: force full allocation (totalAlloc == sellRemaining)
+    // Force full allocation (totalAlloc == sellRemaining)
     const diff = Math.abs(totalAllocQty - sellRemaining);
     if (diff > 1e-9) {
       return NextResponse.json(
@@ -95,7 +102,7 @@ export async function POST(req: Request) {
     const buys = await prisma.trade.findMany({
       where: {
         id: { in: buyIds },
-        userId: DEFAULT_USER_ID,
+        userId,          // <-- only this user's buys
         side: 'BUY',
       },
       include: { buyMatches: true },
@@ -130,16 +137,16 @@ export async function POST(req: Request) {
 
       // Check remaining buy quantity
       const alreadyMatchedBuyQty = buy.buyMatches.reduce(
-        (sum, m) => sum + m.quantity,
+        (sum, m) => sum + Number(m.quantity),
         0,
       );
-      const buyRemaining = buy.quantity - alreadyMatchedBuyQty;
+      const buyRemaining = Number(buy.quantity) - alreadyMatchedBuyQty;
 
       if (qty - buyRemaining > 1e-9) {
         return NextResponse.json(
           {
             ok: false,
-            error: `Allocation for buyTradeId ${buy.id} exceeds remaining quantity (${buyRemaining})`,
+            error: `Allocation for buyTradeId ${buy.id} exceeds remaining quantity (${buyRemaining}).`,
           },
           { status: 400 },
         );

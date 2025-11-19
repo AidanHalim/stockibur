@@ -1,14 +1,16 @@
 // lib/positions.ts
 import { prisma } from '@/lib/db';
-import { DEFAULT_USER_ID } from '@/lib/users';
 
-export async function getOpenQuantityForTicker(ticker: string) {
+/**
+ * Returns net open quantity (BUYS - SELLS) for a ticker for a given user.
+ */
+export async function getOpenQuantityForTicker(userId: string, ticker: string) {
   const upperTicker = ticker.toUpperCase();
 
   const grouped = await prisma.trade.groupBy({
     by: ['side'],
     where: {
-      userId: DEFAULT_USER_ID,
+      userId,
       ticker: upperTicker,
     },
     _sum: {
@@ -27,11 +29,13 @@ export async function getOpenQuantityForTicker(ticker: string) {
   return buyQty - sellQty;
 }
 
-/** For SELL dropdown: tickers with open (long) quantity > 0 */
-export async function getOpenTickers() {
+/**
+ * For SELL dropdown: tickers with open (long) quantity > 0 for a given user.
+ */
+export async function getOpenTickers(userId: string) {
   const grouped = await prisma.trade.groupBy({
     by: ['ticker', 'side'],
-    where: { userId: DEFAULT_USER_ID },
+    where: { userId },
     _sum: { quantity: true },
   });
 

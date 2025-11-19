@@ -8,8 +8,6 @@ import { formatNumber, formatQuantity } from '@/lib/format';
 import { getCurrentUserId } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 
-const DEFAULT_USER_ID = 'user_default';
-
 // local type for realized rows
 type RealizedRow = {
   ticker: string;
@@ -261,17 +259,27 @@ export default async function DashboardPage() {
                     <td className="py-2 px-2 text-right">{formatNumber(r.sellPrice, 2)}</td>
                     <td className="py-2 px-2 text-right">{formatQuantity(r.quantity)}</td>
                     <td className="py-2 px-2 text-right">
-                      <span
-                        className={
+                      {(() => {
+                        let roiText: string | null = null;
+                        if (r.buyPrice > 0) {
+                          const roi = ((r.sellPrice - r.buyPrice) / r.buyPrice) * 100;
+                          roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
+                        }
+
+                        const pnlClass =
                           r.pnl > 0
                             ? 'text-green-600 font-semibold'
                             : r.pnl < 0
                             ? 'text-red-600 font-semibold'
-                            : ''
-                        }
-                      >
-                        {formatNumber(r.pnl, 2)}
-                      </span>
+                            : '';
+
+                        return (
+                          <span className={pnlClass}>
+                            {formatNumber(r.pnl, 2)}
+                            {roiText && ` (${roiText})`}
+                          </span>
+                        );
+                      })()}
                     </td>
                   </tr>
                 ))}
