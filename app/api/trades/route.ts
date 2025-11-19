@@ -1,20 +1,25 @@
 // app/api/trades/route.ts
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { ensureDefaultUser, DEFAULT_USER_ID } from '@/lib/users';
-import { getOpenQuantityForTicker } from '@/lib/positions';
+import { getCurrentUserId } from '@/lib/auth';
 
 // GET /api/trades  -> list trades (optionally filter by ticker)
 export async function GET(req: Request) {
   try {
+    const userId = await getCurrentUserId();
+    if (!userId) {
+      return NextResponse.json(
+        { ok: false, error: 'Unauthorized' },
+        { status: 401 },
+      );
+    }
+
     const url = new URL(req.url);
     const ticker = url.searchParams.get('ticker') ?? undefined;
 
-    await ensureDefaultUser();
-
     const trades = await prisma.trade.findMany({
       where: {
-        userId: DEFAULT_USER_ID,
+        userId,
         ...(ticker && { ticker: ticker.toUpperCase() }),
       },
       orderBy: {
@@ -32,12 +37,21 @@ export async function GET(req: Request) {
   }
 }
 
-// POST /api/trades  -> create a BUY or SELL trade
+// POST /api/trades  -> create a BUY or simple SELL trade
 export async function POST(req: Request) {
   try {
+    const userId = await getCurrentUserId();
+    if (!userId) {
+      return NextResponse.json(
+        { ok: false, error: 'Unauthorized' },
+        { status: 401 },
+      );
+    }
+
     const body = await req.json();
     const { ticker, side, quantity, price, datetime, fees, notes } = body;
 
+    // Basic validation
     if (!ticker || !side || quantity == null || price == null || !datetime) {
       return NextResponse.json(
         { ok: false, error: 'ticker, side, quantity, price, datetime are required' },
@@ -52,49 +66,13 @@ export async function POST(req: Request) {
       );
     }
 
-    const user = await ensureDefaultUser();
-
-    const qtyNum = Number(quantity);
-    const priceNum = Number(price);
-
-    if (Number.isNaN(qtyNum) || qtyNum <= 0 || Number.isNaN(priceNum) || priceNum <= 0) {
-      return NextResponse.json(
-        { ok: false, error: 'quantity and price must be positive numbers' },
-        { status: 400 },
-      );
-    }
-
-    const upperTicker = String(ticker).toUpperCase();
-
-    // NEW: validate SELL against current open position
-    if (side === 'SELL') {
-      const openQty = await getOpenQuantityForTicker(upperTicker);
-
-      if (openQty <= 0) {
-        return NextResponse.json(
-          { ok: false, error: `You have no open position for ${upperTicker} to sell.` },
-          { status: 400 },
-        );
-      }
-
-      if (qtyNum - openQty > 1e-9) {
-        return NextResponse.json(
-          {
-            ok: false,
-            error: `You can only sell up to ${openQty} ${upperTicker}.`,
-          },
-          { status: 400 },
-        );
-      }
-    }
-
     const trade = await prisma.trade.create({
       data: {
-        userId: user.id,
-        ticker: upperTicker,
+        userId,
+        ticker: String(ticker).toUpperCase(),
         side,
-        quantity: qtyNum,
-        price: priceNum,
+        quantity: Number(quantity),
+        price: Number(price),
         datetime: new Date(datetime), // expect ISO string
         ...(fees != null && { fees: Number(fees) }),
         ...(notes && { notes: String(notes) }),

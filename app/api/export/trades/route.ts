@@ -1,55 +1,73 @@
 // app/api/export/trades/route.ts
-import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { ensureDefaultUser, DEFAULT_USER_ID } from '@/lib/users';
+import { NextResponse } from 'next/server';
+import { getCurrentUserId } from '@/lib/auth';
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    await ensureDefaultUser();
+    const userId = await getCurrentUserId();
+    if (!userId) {
+      return NextResponse.json(
+        { ok: false, error: 'Unauthorized' },
+        { status: 401 },
+      );
+    }
+
+    const url = new URL(req.url);
+    const format = (url.searchParams.get('format') ?? 'csv').toLowerCase();
 
     const trades = await prisma.trade.findMany({
-      where: { userId: DEFAULT_USER_ID },
+      where: { userId },
       orderBy: { datetime: 'asc' },
     });
 
-    const headers = [
+    if (format === 'json') {
+      return NextResponse.json({ ok: true, trades });
+    }
+
+    // Default: CSV
+    const header = [
       'id',
+      'datetime',
       'ticker',
       'side',
       'quantity',
       'price',
-      'datetime',
       'fees',
       'notes',
     ];
 
-    const lines = [headers.join(',')];
+    const rows = trades.map((t) => [
+      t.id,
+      t.datetime.toISOString(),
+      t.ticker,
+      t.side,
+      t.quantity,
+      t.price,
+      t.fees ?? '',
+      (t.notes ?? '').replace(/"/g, '""'),
+    ]);
 
-    for (const t of trades) {
-      const row = [
-        t.id,
-        t.ticker,
-        t.side,
-        t.quantity.toString(),
-        t.price.toString(),
-        t.datetime.toISOString(),
-        t.fees != null ? t.fees.toString() : '',
-        t.notes ? t.notes.replace(/"/g, '""') : '',
-      ];
+    const csvLines = [
+      header.join(','),
+      ...rows.map((r) =>
+        r
+          .map((v) =>
+            typeof v === 'string' && v.includes(',')
+              ? `"${v}"`
+              : String(v),
+          )
+          .join(','),
+      ),
+    ];
 
-      // very simple CSV escaping: wrap each field in quotes
-      const csvRow = row.map((field) => `"${field}"`).join(',');
-      lines.push(csvRow);
-    }
+    const csv = csvLines.join('\n');
 
-    const csv = lines.join('\n');
-    const dateStr = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-
-    return new NextResponse(csv, {
+    return new Response(csv, {
       status: 200,
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="trades-${dateStr}.csv"`,
+        'Content-Disposition': 'attachment; filename="trades.csv"',
       },
     });
   } catch (error: any) {

@@ -1,10 +1,18 @@
 // app/api/open-lots/route.ts
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { ensureDefaultUser, DEFAULT_USER_ID } from '@/lib/users';
+import { getCurrentUserId } from '@/lib/auth';
 
 export async function GET(req: Request) {
   try {
+    const userId = await getCurrentUserId();
+    if (!userId) {
+      return NextResponse.json(
+        { ok: false, error: 'Unauthorized' },
+        { status: 401 },
+      );
+    }
+
     const url = new URL(req.url);
     const tickerParam = url.searchParams.get('ticker');
 
@@ -16,36 +24,47 @@ export async function GET(req: Request) {
     }
 
     const ticker = tickerParam.toUpperCase();
-    await ensureDefaultUser();
 
-    const buys = await prisma.trade.findMany({
+    const buyTrades = await prisma.trade.findMany({
       where: {
-        userId: DEFAULT_USER_ID,
+        userId,
         ticker,
         side: 'BUY',
       },
       orderBy: { datetime: 'asc' },
-      include: {
-        buyMatches: true, // LotMatch[] where this trade is the buy side
+    });
+
+    if (buyTrades.length === 0) {
+      return NextResponse.json({ ok: true, ticker, lots: [] });
+    }
+
+    const buyIds = buyTrades.map((t) => t.id);
+
+    const matches = await prisma.lotMatch.findMany({
+      where: {
+        buyTradeId: { in: buyIds },
       },
     });
 
-    const lots = buys
-      .map((buy) => {
-        const matchedQty = buy.buyMatches.reduce(
-          (sum, m) => sum + m.quantity,
-          0,
-        );
-        const remainingQty = buy.quantity - matchedQty;
+    const matchedByBuyId = new Map<string, number>();
+    for (const m of matches) {
+      const prev = matchedByBuyId.get(m.buyTradeId) ?? 0;
+      matchedByBuyId.set(m.buyTradeId, prev + Number(m.quantity));
+    }
+
+    const lots = buyTrades
+      .map((t) => {
+        const matchedQuantity = matchedByBuyId.get(t.id) ?? 0;
+        const remainingQuantity = Number(t.quantity) - matchedQuantity;
 
         return {
-          buyTradeId: buy.id,
-          ticker: buy.ticker,
-          buyPrice: buy.price,
-          buyDatetime: buy.datetime,
-          originalQuantity: buy.quantity,
-          matchedQuantity: matchedQty,
-          remainingQuantity: remainingQty,
+          buyTradeId: t.id,
+          ticker: t.ticker,
+          buyPrice: Number(t.price),
+          buyDatetime: t.datetime,
+          originalQuantity: Number(t.quantity),
+          matchedQuantity,
+          remainingQuantity,
         };
       })
       .filter((lot) => lot.remainingQuantity > 0);

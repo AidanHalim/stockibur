@@ -1,17 +1,22 @@
 // app/api/positions/current-prices/route.ts
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { ensureDefaultUser, DEFAULT_USER_ID } from '@/lib/users';
+import { getCurrentUserId } from '@/lib/auth';
 
+// POST /api/positions/current-prices
+// body: { ticker: string, price: number }
 export async function POST(req: Request) {
   try {
-    await ensureDefaultUser();
+    const userId = await getCurrentUserId();
+    if (!userId) {
+      return NextResponse.json(
+        { ok: false, error: 'Unauthorized' },
+        { status: 401 },
+      );
+    }
 
     const body = await req.json();
-    const { ticker, price } = body as {
-      ticker?: string;
-      price?: number;
-    };
+    let { ticker, price } = body;
 
     if (!ticker || price == null) {
       return NextResponse.json(
@@ -20,39 +25,41 @@ export async function POST(req: Request) {
       );
     }
 
-    const upperTicker = ticker.toUpperCase();
+    ticker = String(ticker).toUpperCase();
     const priceNum = Number(price);
 
-    if (!Number.isFinite(priceNum) || priceNum <= 0) {
+    if (!Number.isFinite(priceNum)) {
       return NextResponse.json(
-        { ok: false, error: 'price must be a positive number' },
+        { ok: false, error: 'price must be a number' },
         { status: 400 },
       );
     }
 
-    const record = await (prisma as any).tickerPrice.upsert({
-      where: {
-        userId_ticker: {
-          userId: DEFAULT_USER_ID,
-          ticker: upperTicker,
-        },
-      },
-      update: {
-        price: priceNum,
-      },
-      create: {
-        userId: DEFAULT_USER_ID,
-        ticker: upperTicker,
-        price: priceNum,
-      },
+    // Upsert without relying on Prisma’s composite type (avoid TS/type hassles)
+    const existing = await (prisma as any).tickerPrice.findFirst({
+      where: { userId, ticker },
     });
 
-    return NextResponse.json({
-      ok: true,
-      ticker: record.ticker,
-      price: record.price,
-      updatedAt: record.updatedAt.toISOString(),
-    });
+    let record;
+    if (existing) {
+      record = await (prisma as any).tickerPrice.update({
+        where: { id: existing.id },
+        data: {
+          price: priceNum,
+          updatedAt: new Date(),
+        },
+      });
+    } else {
+      record = await (prisma as any).tickerPrice.create({
+        data: {
+          userId,
+          ticker,
+          price: priceNum,
+        },
+      });
+    }
+
+    return NextResponse.json({ ok: true, tickerPrice: record });
   } catch (error: any) {
     console.error('POST /api/positions/current-prices error:', error);
     return NextResponse.json(

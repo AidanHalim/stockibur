@@ -1,5 +1,7 @@
 // app/history/page.tsx
 import { prisma } from '@/lib/db';
+import { getCurrentUserId } from '@/lib/auth';
+import { redirect } from 'next/navigation';
 import { formatNumber, formatQuantity } from '@/lib/format';
 
 const DEFAULT_USER_ID = 'user_default';
@@ -19,8 +21,13 @@ type TradeRow = {
 export const dynamic = 'force-dynamic';
 
 export default async function HistoryPage() {
+  const userId = await getCurrentUserId();
+  if (!userId) {
+    redirect('/login');
+  }
+
   const trades: TradeRow[] = await prisma.trade.findMany({
-    where: { userId: DEFAULT_USER_ID },
+    where: { userId },
     orderBy: { datetime: 'desc' },
   });
 

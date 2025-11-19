@@ -5,6 +5,8 @@ import InventoryTable, {
   InventorySummary,
 } from '@/components/InventoryTable';
 import { formatNumber, formatQuantity } from '@/lib/format';
+import { getCurrentUserId } from '@/lib/auth';
+import { redirect } from 'next/navigation';
 
 const DEFAULT_USER_ID = 'user_default';
 
@@ -30,9 +32,14 @@ type InventoryLotForClient = {
 export const dynamic = 'force-dynamic';
 
 export default async function DashboardPage() {
+  const userId = await getCurrentUserId();
+  if (!userId) {
+    // Should already be handled by middleware, but this is a safe guard
+    redirect('/login');
+  }
   // Fetch base data SEQUENTIALLY (Supabase free pool is tiny)
   const buysWithMatchesRaw = await prisma.trade.findMany({
-    where: { userId: DEFAULT_USER_ID, side: 'BUY' },
+    where: { userId, side: 'BUY' },
     orderBy: { datetime: 'asc' },
     include: {
       buyMatches: true,
@@ -42,7 +49,7 @@ export default async function DashboardPage() {
   const lotMatchesRaw = await prisma.lotMatch.findMany({
     where: {
       buyTrade: {
-        userId: DEFAULT_USER_ID,
+        userId,
       },
     },
     include: {
@@ -127,7 +134,7 @@ export default async function DashboardPage() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const tickerPrices = await (prisma as any).tickerPrice.findMany({
         where: {
-          userId: DEFAULT_USER_ID,
+          userId,
           ticker: { in: tickers },
         },
       });

@@ -2,6 +2,9 @@
 import { prisma } from '@/lib/db';
 import PnLAnalytics from '@/components/PnLAnalytics';
 import { formatNumber } from '@/lib/format';
+import { getCurrentUserId } from '@/lib/auth';
+import { redirect } from 'next/navigation';
+
 
 const DEFAULT_USER_ID = 'user_default';
 
@@ -18,9 +21,14 @@ type RealizedTradeForClient = {
 export const dynamic = 'force-dynamic';
 
 export default async function AnalyticsPage() {
+  const userId = await getCurrentUserId();
+  if (!userId) {
+    redirect('/login');
+  }
+
   const lotMatchesRaw = await prisma.lotMatch.findMany({
     where: {
-      buyTrade: { userId: DEFAULT_USER_ID },
+      buyTrade: { userId },
     },
     include: {
       buyTrade: true,
