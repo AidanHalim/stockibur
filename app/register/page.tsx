@@ -42,11 +42,7 @@ export default function RegisterPage() {
   return (
     <main className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-sm border rounded-lg shadow-sm bg-white p-6 space-y-4">
-        <h1 className="text-xl font-semibold text-center">Create account</h1>
-        <p className="text-xs text-gray-600 text-center">
-          This only needs to be done once for your client. After that, they
-          will just use the login page.
-        </p>
+        <h1 className="text-xl font-semibold text-center text-black">Create account</h1>
 
         {error && (
           <div className="text-xs text-red-600 border border-red-200 bg-red-50 rounded px-2 py-1">
@@ -57,13 +53,13 @@ export default function RegisterPage() {
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="space-y-1 text-sm">
             <label className="block text-gray-700" htmlFor="email">
-              Email
+              Username
             </label>
             <input
               id="email"
-              type="email"
-              autoComplete="email"
-              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-500"
+              type="text"
+              autoComplete="username"
+              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-500 text-black"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -78,7 +74,7 @@ export default function RegisterPage() {
               id="password"
               type="password"
               autoComplete="new-password"
-              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-500"
+              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-500 text-black"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required

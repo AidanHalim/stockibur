@@ -2,14 +2,17 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 export default function LoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const from = searchParams.get('from') || '/dashboard';
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -30,7 +33,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push('/dashboard');
+      router.push(from);
     } catch (err: any) {
       setError(err.message ?? 'Login failed');
       setLoading(false);
@@ -40,10 +43,7 @@ export default function LoginPage() {
   return (
     <main className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-sm border rounded-lg shadow-sm bg-white p-6 space-y-4">
-        <h1 className="text-xl font-semibold text-center">Log in</h1>
-        <p className="text-xs text-gray-600 text-center">
-          Use your email and password to access your portfolio dashboard.
-        </p>
+        <h1 className="text-xl font-semibold text-center text-black">Log in</h1>
 
         {error && (
           <div className="text-xs text-red-600 border border-red-200 bg-red-50 rounded px-2 py-1">
@@ -54,13 +54,13 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="space-y-1 text-sm">
             <label className="block text-gray-700" htmlFor="email">
-              Email
+              Username
             </label>
             <input
               id="email"
-              type="email"
-              autoComplete="email"
-              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-500"
+              type="text"
+              autoComplete="username"
+              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-500 text-black"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -75,7 +75,7 @@ export default function LoginPage() {
               id="password"
               type="password"
               autoComplete="current-password"
-              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-500"
+              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-500 text-black"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -91,10 +91,18 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p className="text-[11px] text-gray-500 text-center">
-          Don&apos;t have an account? You can create one manually via /register
-          (or you create it once then hide that route for your client).
-        </p>
+        <div className="pt-2 border-t border-gray-200 mt-2">
+          <p className="text-[11px] text-gray-600 text-center mb-2">
+            Don&apos;t have an account yet?
+          </p>
+          <button
+            type="button"
+            onClick={() => router.push('/register')}
+            className="w-full text-xs py-1.5 rounded-md border border-slate-300 text-slate-800 hover:bg-slate-100"
+          >
+            Create an account
+          </button>
+        </div>
       </div>
     </main>
   );
