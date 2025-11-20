@@ -159,9 +159,7 @@ export default function InventoryTable({ summaries }: Props) {
   function formatUpdatedAt(updatedAt: string | null) {
     if (!updatedAt) return 'Not set';
     const d = new Date(updatedAt);
-    // Keep timestamp here for price updates? Or just date? 
-    // Assuming price updates usually need time context, keeping default.
-    return `Last updated: ${d.toLocaleString()}`; 
+    return `${d.toLocaleDateString(undefined, { timeZone: 'UTC' })}`; 
   }
 
   function computePnl(
@@ -169,11 +167,11 @@ export default function InventoryTable({ summaries }: Props) {
   ): { text: string; roiText: string | null; className: string } {
     const ps = priceState[row.ticker];
     if (!ps || !ps.value) {
-      return { text: '—', roiText: null, className: '' };
+      return { text: '—', roiText: null, className: 'text-zinc-500' };
     }
     const curr = Number(ps.value);
     if (!Number.isFinite(curr) || row.avgBuyPrice <= 0) {
-      return { text: '—', roiText: null, className: '' };
+      return { text: '—', roiText: null, className: 'text-zinc-500' };
     }
 
     const pnl = (curr - row.avgBuyPrice) * row.totalRemaining;
@@ -183,8 +181,8 @@ export default function InventoryTable({ summaries }: Props) {
     const roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
 
     let className = '';
-    if (pnl > 0) className = 'text-green-600 font-semibold';
-    else if (pnl < 0) className = 'text-red-600 font-semibold';
+    if (pnl > 0) className = 'text-green-500 font-semibold';
+    else if (pnl < 0) className = 'text-red-500 font-semibold';
 
     return { text, roiText, className };
   }
@@ -195,11 +193,11 @@ export default function InventoryTable({ summaries }: Props) {
   ): { text: string; roiText: string | null; className: string } {
     const ps = priceState[ticker];
     if (!ps || !ps.value) {
-      return { text: '—', roiText: null, className: '' };
+      return { text: '—', roiText: null, className: 'text-zinc-500' };
     }
     const curr = Number(ps.value);
     if (!Number.isFinite(curr) || lot.buyPrice <= 0) {
-      return { text: '—', roiText: null, className: '' };
+      return { text: '—', roiText: null, className: 'text-zinc-500' };
     }
 
     const pnl = (curr - lot.buyPrice) * lot.remainingQuantity;
@@ -209,8 +207,8 @@ export default function InventoryTable({ summaries }: Props) {
     const roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
 
     let className = '';
-    if (pnl > 0) className = 'text-green-600 font-semibold';
-    else if (pnl < 0) className = 'text-red-600 font-semibold';
+    if (pnl > 0) className = 'text-green-500 font-semibold';
+    else if (pnl < 0) className = 'text-red-500 font-semibold';
 
     return { text, roiText, className };
   }
@@ -218,19 +216,19 @@ export default function InventoryTable({ summaries }: Props) {
   return (
     <>
       {!hasData ? (
-        <p className="text-sm text-white">
+        <p className="text-sm text-zinc-500">
           No open inventory. Add some BUY trades to see positions here.
         </p>
       ) : (
-        <div className="overflow-x-auto text-sm">
+        <div className="overflow-x-auto text-sm border border-zinc-800 rounded-lg">
           <table className="min-w-full border-collapse">
             <thead>
-              <tr className="border-b bg-black">
-                <th className="text-left py-2 px-2">Ticker</th>
-                <th className="text-right py-2 px-2">Total Remaining Qty</th>
-                <th className="text-right py-2 px-2">Avg Buy Price</th>
-                <th className="text-right py-2 px-2">Current Price</th>
-                <th className="text-right py-2 px-2">Unrealized PnL</th>
+              <tr className="border-b border-zinc-700 bg-zinc-900 text-zinc-300">
+                <th className="text-left py-2 px-3 font-medium">Ticker</th>
+                <th className="text-right py-2 px-3 font-medium">Total Remaining Qty</th>
+                <th className="text-right py-2 px-3 font-medium">Avg Buy Price</th>
+                <th className="text-right py-2 px-3 font-medium">Current Price</th>
+                <th className="text-right py-2 px-3 font-medium">Unrealized PnL</th>
               </tr>
             </thead>
             <tbody>
@@ -239,23 +237,23 @@ export default function InventoryTable({ summaries }: Props) {
                 const pnlInfo = computePnl(row);
 
                 return (
-                  <tr key={row.ticker} className="border-b last:border-0">
-                    <td className="py-2 px-2 font-mono">
+                  <tr key={row.ticker} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-900/50 transition-colors">
+                    <td className="py-2 px-3 font-mono">
                       <button
                         type="button"
                         onClick={() => setSelected(row)}
-                        className="underline hover:text-blue-600"
+                        className="underline text-zinc-200 hover:text-green-500 decoration-zinc-600 hover:decoration-green-500 underline-offset-2"
                       >
                         {row.ticker}
                       </button>
                     </td>
-                    <td className="py-2 px-2 text-right">
+                    <td className="py-2 px-3 text-right text-zinc-300">
                       {formatQuantity(row.totalRemaining)}
                     </td>
-                    <td className="py-2 px-2 text-right">
+                    <td className="py-2 px-3 text-right text-zinc-300">
                       {formatNumber(row.avgBuyPrice, 2)}
                     </td>
-                    <td className="py-2 px-2 text-right align-top">
+                    <td className="py-2 px-3 text-right align-top">
                       <div className="flex flex-col items-end gap-1">
                         <div className="flex items-center gap-2">
                           <input
@@ -266,29 +264,29 @@ export default function InventoryTable({ summaries }: Props) {
                             onChange={(e) =>
                               handlePriceChange(row.ticker, e.target.value)
                             }
-                            className="w-24 border rounded px-1 py-0.5 text-xs text-right bg-gray-800 text-white border-gray-600"
+                            className="w-24 border border-zinc-600 rounded px-1 py-0.5 text-xs text-right bg-transparent text-white focus:outline-none focus:border-green-500"
                             placeholder="Price"
                           />
                           <button
                             type="button"
                             onClick={() => handleSavePrice(row.ticker)}
                             disabled={ps?.saving}
-                            className="px-2 py-0.5 text-xs rounded border border-gray-300 bg-gray hover:bg-black disabled:opacity-60"
+                            className="px-2 py-0.5 text-xs rounded border border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700 disabled:opacity-60 transition-colors"
                           >
-                            {ps?.saving ? 'Saving…' : 'Save'}
+                            {ps?.saving ? '...' : 'Save'}
                           </button>
                         </div>
-                        <div className="text-[10px] text-gray-400">
+                        <div className="text-[10px] text-zinc-400">
                           {formatUpdatedAt(ps?.updatedAt ?? null)}
                         </div>
                         {ps?.error && (
-                          <div className="text-[10px] text-red-600">
+                          <div className="text-[10px] text-red-500">
                             {ps.error}
                           </div>
                         )}
                       </div>
                     </td>
-                    <td className="py-2 px-2 text-right">
+                    <td className="py-2 px-3 text-right">
                       <span className={pnlInfo.className}>
                         {pnlInfo.text}
                         {pnlInfo.roiText && pnlInfo.text !== '—' && ` (${pnlInfo.roiText})`}
@@ -305,34 +303,34 @@ export default function InventoryTable({ summaries }: Props) {
       {/* Modal for detailed lots */}
       {selected && (
         <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
           onClick={() => setSelected(null)}
         >
           <div
-            className="bg-zinc-900 rounded-lg shadow-lg max-w-xl w-full mx-4 p-4 text-sm border border-gray-800"
+            className="bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl max-w-xl w-full mx-4 p-5 text-sm"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center justify-between mb-4">
               <h3 className="text-base font-semibold text-white">
                 {selected.ticker} – Lot Details
               </h3>
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                className="text-xs px-2 py-1 rounded border border-gray-600 text-gray-300 hover:bg-black"
+                className="text-xs px-2 py-1 rounded border border-zinc-700 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
               >
                 Close
               </button>
             </div>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto border border-zinc-700 rounded">
               <table className="min-w-full border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-gray-700">
-                    <th className="text-left py-1 px-2 text-gray-300">Buy Date</th>
-                    <th className="text-right py-1 px-2 text-gray-300">Buy Price</th>
-                    <th className="text-right py-1 px-2 text-gray-300">Original Qty</th>
-                    <th className="text-right py-1 px-2 text-gray-300">Remaining Qty</th>
-                    <th className="text-right py-1 px-2 text-gray-300">Unrealized PnL</th>
+                  <tr className="border-b border-zinc-700 bg-zinc-800 text-zinc-300">
+                    <th className="text-left py-2 px-3 font-medium">Buy Date</th>
+                    <th className="text-right py-2 px-3 font-medium">Buy Price</th>
+                    <th className="text-right py-2 px-3 font-medium">Original Qty</th>
+                    <th className="text-right py-2 px-3 font-medium">Remaining Qty</th>
+                    <th className="text-right py-2 px-3 font-medium">Unrealized PnL</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -340,21 +338,21 @@ export default function InventoryTable({ summaries }: Props) {
                     const pnlInfo = computeLotPnl(lot, selected.ticker);
 
                     return (
-                      <tr key={idx} className="border-b border-gray-800 last:border-0 hover:bg-zinc-800">
-                        <td className="py-1 px-2 text-gray-200">
+                      <tr key={idx} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 transition-colors">
+                        <td className="py-2 px-3 text-zinc-400">
                            {/* CHANGE: toLocaleDateString with UTC */}
                           {new Date(lot.buyDatetime).toLocaleDateString(undefined, { timeZone: 'UTC' })}
                         </td>
-                        <td className="py-1 px-2 text-right text-gray-200">
+                        <td className="py-2 px-3 text-right text-zinc-400">
                           {formatNumber(lot.buyPrice, 2)}
                         </td>
-                        <td className="py-1 px-2 text-right text-gray-200">
+                        <td className="py-2 px-3 text-right text-zinc-400">
                           {formatQuantity(lot.originalQuantity)}
                         </td>
-                        <td className="py-1 px-2 text-right text-gray-200">
+                        <td className="py-2 px-3 text-right text-zinc-300 font-medium">
                           {formatQuantity(lot.remainingQuantity)}
                         </td>
-                        <td className="py-1 px-2 text-right">
+                        <td className="py-2 px-3 text-right">
                           <span className={pnlInfo.className}>
                             {pnlInfo.text}
                             {pnlInfo.roiText && pnlInfo.text !== '—' && ` (${pnlInfo.roiText})`}

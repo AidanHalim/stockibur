@@ -1,4 +1,3 @@
-// app/layout.tsx
 import './globals.css';
 import type { Metadata } from 'next';
 import HeaderNav from '@/components/HeaderNav';
@@ -15,16 +14,15 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="bg-slate-100 text-slate-900">
-        <div className="min-h-screen flex flex-col">
-          {/* Top navigation */}
-          <header className="border-b bg-black">
-            <HeaderNav />
-          </header>
+      {/* CHANGE: Switched to dark theme background and text */}
+      <body className="bg-black text-zinc-200 antialiased min-h-screen flex flex-col">
+        {/* Top navigation */}
+        <header className="border-b border-zinc-800 bg-black/50 backdrop-blur-sm sticky top-0 z-30">
+          <HeaderNav />
+        </header>
 
-          {/* Page content */}
-          <main className="flex-1">{children}</main>
-        </div>
+        {/* Page content */}
+        <main className="flex-1">{children}</main>
       </body>
     </html>
   );

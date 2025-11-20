@@ -1,4 +1,3 @@
-// components/PnLAnalytics.tsx
 'use client';
 
 import { useMemo, useState, useEffect, useRef } from 'react';
@@ -63,33 +62,33 @@ export default function PnLAnalytics({ data }: Props) {
       <div className="space-y-4">
         {/* Timeframe selector */}
         <div className="flex flex-wrap items-center gap-2 justify-between">
-          <div className="inline-flex rounded-md border border-gray-300 overflow-hidden text-xs sm:text-sm">
+          <div className="inline-flex rounded-md border border-zinc-700 overflow-hidden text-xs sm:text-sm">
             {(['daily', 'weekly', 'monthly', 'yearly', 'ytd'] as Timeframe[]).map(
               (tf) => (
                 <button
                   key={tf}
                   type="button"
                   onClick={() => setTimeframe(tf)}
-                  className={`px-3 py-1 ${
+                  className={`px-3 py-1 transition-colors ${
                     timeframe === tf
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-white text-gray-700 hover:bg-gray-50'
-                  } ${tf !== 'daily' ? 'border-l border-gray-300' : ''}`}
+                      ? 'bg-zinc-800 text-white font-medium'
+                      : 'bg-zinc-900 text-gray-400 hover:bg-zinc-800 hover:text-white'
+                  } ${tf !== 'daily' ? 'border-l border-zinc-700' : ''}`}
                 >
                   {labelTimeframe(tf)}
                 </button>
               ),
             )}
           </div>
-          <div className="text-xs sm:text-sm text-white">
+          <div className="text-xs sm:text-sm text-gray-300">
             Total PnL:{' '}
             <span
               className={
                 total > 0
-                  ? 'text-green-600 font-semibold'
+                  ? 'text-green-500 font-semibold'
                   : total < 0
-                  ? 'text-red-600 font-semibold'
-                  : 'font-semibold'
+                  ? 'text-red-500 font-semibold'
+                  : 'font-semibold text-white'
               }
             >
               {formatNumber(total, 2)}
@@ -103,33 +102,33 @@ export default function PnLAnalytics({ data }: Props) {
             No realized PnL yet. Close some positions to see analytics here.
           </p>
         ) : (
-          <div className="border rounded-md p-3 bg-black">
+          <div className="border border-zinc-800 rounded-md p-3 bg-zinc-900">
             <div 
               ref={chartRef}
-              className="h-48 flex items-end gap-2 overflow-x-auto pb-4"
+              className="h-48 flex items-end gap-2 overflow-x-auto pb-4 scrollbar-thin scrollbar-track-zinc-900 scrollbar-thumb-zinc-700"
             >
               {buckets.map((b) => {
                 const abs = Math.abs(b.pnl);
                 const height =
                   maxAbs > 0 ? Math.max((abs / maxAbs) * 140, 4) : 4;
                 const positive = b.pnl >= 0;
-                const color = positive ? 'bg-green-500' : 'bg-red-500';
+                const color = positive ? 'bg-green-600' : 'bg-red-600';
 
                 return (
                   <button
                     key={b.key}
                     type="button"
-                    className="flex flex-col items-center min-w-[48px] cursor-pointer focus:outline-none"
+                    className="flex flex-col items-center min-w-[48px] cursor-pointer focus:outline-none group"
                     onClick={() => setSelectedBucket(b)}
                   >
-                    <div className="text-[10px] mb-1">
+                    <div className="text-[10px] mb-1 text-gray-300 group-hover:text-white transition-colors">
                       {formatNumber(b.pnl, 0)}
                     </div>
                     <div
-                      className={`w-6 rounded-t ${color} hover:opacity-80`}
+                      className={`w-6 rounded-t ${color} hover:opacity-80 transition-opacity`}
                       style={{ height }}
                     />
-                    <div className="mt-1 text-[10px] text-center text-white break-words hover:underline">
+                    <div className="mt-1 text-[10px] text-center text-gray-300 break-words group-hover:text-white group-hover:underline transition-colors">
                       {b.labelShort}
                     </div>
                   </button>
@@ -141,30 +140,30 @@ export default function PnLAnalytics({ data }: Props) {
 
         {/* Table view */}
         {buckets.length > 0 && (
-          <div className="overflow-x-auto text-sm">
+          <div className="overflow-x-auto text-sm border border-zinc-800 rounded-lg">
             <table className="min-w-full border-collapse">
               <thead>
-                <tr className="border-b bg-black">
-                  <th className="text-left py-2 px-2">Period</th>
-                  <th className="text-right py-2 px-2">PnL</th>
+                <tr className="border-b border-zinc-700 bg-zinc-800 text-gray-300">
+                  <th className="text-left py-2 px-3 font-medium">Period</th>
+                  <th className="text-right py-2 px-3 font-medium">PnL</th>
                 </tr>
               </thead>
               <tbody>
                 {tableBuckets.map((b) => (
                   <tr
                     key={b.key}
-                    className="border-b last:border-0 hover:bg-gray-800 cursor-pointer"
+                    className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 cursor-pointer transition-colors"
                     onClick={() => setSelectedBucket(b)}
                   >
-                    <td className="py-2 px-2">{b.labelLong}</td>
-                    <td className="py-2 px-2 text-right">
+                    <td className="py-2 px-3 text-gray-300">{b.labelLong}</td>
+                    <td className="py-2 px-3 text-right">
                       <span
                         className={
                           b.pnl > 0
-                            ? 'text-green-600 font-semibold'
+                            ? 'text-green-500 font-medium'
                             : b.pnl < 0
-                            ? 'text-red-600 font-semibold'
-                            : ''
+                            ? 'text-red-500 font-medium'
+                            : 'text-gray-400'
                         }
                       >
                         {formatNumber(b.pnl, 2)}
@@ -181,21 +180,21 @@ export default function PnLAnalytics({ data }: Props) {
       {/* Modal for trades in selected bucket */}
       {selectedBucket && (
         <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/40"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
           onClick={() => setSelectedBucket(null)}
         >
           <div
-            className="bg-black rounded-lg shadow-lg max-w-3xl w-full mx-4 p-4 text-sm"
+            className="bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl max-w-3xl w-full mx-4 p-6 text-sm"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-base font-semibold">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-white">
                 Trades in {selectedBucket.labelLong}
               </h3>
               <button
                 type="button"
                 onClick={() => setSelectedBucket(null)}
-                className="text-xs px-2 py-1 rounded border border-gray-300 hover:bg-gray-50"
+                className="text-xs px-2 py-1 rounded border border-zinc-700 text-gray-400 hover:text-white hover:bg-zinc-800 transition-colors"
               >
                 Close
               </button>
@@ -206,52 +205,52 @@ export default function PnLAnalytics({ data }: Props) {
                 No trades in this period.
               </p>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto border border-zinc-700 rounded">
                 <table className="min-w-full border-collapse text-xs sm:text-sm">
                   <thead>
-                    <tr className="border-b bg-black">
-                      <th className="text-left py-1 px-2">Ticker</th>
-                      <th className="text-left py-1 px-2">Buy Date</th>
-                      <th className="text-left py-1 px-2">Sell Date</th>
-                      <th className="text-right py-1 px-2">Qty</th>
-                      <th className="text-right py-1 px-2">Buy Price</th>
-                      <th className="text-right py-1 px-2">Sell Price</th>
-                      <th className="text-right py-1 px-2">PnL</th>
+                    <tr className="border-b border-zinc-700 bg-zinc-800 text-gray-300">
+                      <th className="text-left py-2 px-3 font-medium">Ticker</th>
+                      <th className="text-left py-2 px-3 font-medium">Buy Date</th>
+                      <th className="text-left py-2 px-3 font-medium">Sell Date</th>
+                      <th className="text-right py-2 px-3 font-medium">Qty</th>
+                      <th className="text-right py-2 px-3 font-medium">Buy Price</th>
+                      <th className="text-right py-2 px-3 font-medium">Sell Price</th>
+                      <th className="text-right py-2 px-3 font-medium">PnL</th>
                     </tr>
                   </thead>
                   <tbody>
                     {selectedBucket.trades.map((t, idx) => (
-                      <tr key={idx} className="border-b last:border-0">
-                        <td className="py-1 px-2 font-mono">
+                      <tr key={idx} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 transition-colors">
+                        <td className="py-2 px-3 font-mono text-gray-300">
                           {t.ticker}
                         </td>
-                        <td className="py-1 px-2">
+                        <td className="py-2 px-3 text-gray-400">
                           {new Date(
                             t.buyDatetime,
                           ).toLocaleDateString('en-UK')}
                         </td>
-                        <td className="py-1 px-2">
+                        <td className="py-2 px-3 text-gray-400">
                           {new Date(
                             t.sellDatetime,
                           ).toLocaleDateString('en-UK')}
                         </td>
-                        <td className="py-1 px-2 text-right">
+                        <td className="py-2 px-3 text-right text-gray-300">
                           {formatQuantity(t.quantity)}
                         </td>
-                        <td className="py-1 px-2 text-right">
+                        <td className="py-2 px-3 text-right text-gray-300">
                           {formatNumber(t.buyPrice, 2)}
                         </td>
-                        <td className="py-1 px-2 text-right">
+                        <td className="py-2 px-3 text-right text-gray-300">
                           {formatNumber(t.sellPrice, 2)}
                         </td>
-                        <td className="py-1 px-2 text-right">
+                        <td className="py-2 px-3 text-right">
                           <span
                             className={
                               t.pnl > 0
-                                ? 'text-green-600 font-semibold'
+                                ? 'text-green-500 font-medium'
                                 : t.pnl < 0
-                                ? 'text-red-600 font-semibold'
-                                : ''
+                                ? 'text-red-500 font-medium'
+                                : 'text-gray-400'
                             }
                           >
                             {formatNumber(t.pnl, 2)}

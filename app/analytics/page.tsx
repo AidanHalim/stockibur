@@ -1,4 +1,3 @@
-// app/analytics/page.tsx
 import { prisma } from '@/lib/db';
 import PnLAnalytics from '@/components/PnLAnalytics';
 import { formatNumber } from '@/lib/format';
@@ -60,18 +59,19 @@ export default async function AnalyticsPage() {
   );
 
   return (
-    <main className="min-h-screen px-4 py-8 max-w-4xl mx-auto space-y-6">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold">PnL Analytics</h1>
-        <p className="text-sm">
+    // CHANGE: Changed <main> to <div>
+    <div className="w-full max-w-4xl mx-auto px-4 py-8 space-y-8">
+      <header className="flex flex-col gap-2 border-b border-zinc-800 pb-6">
+        <h1 className="text-2xl font-semibold text-white">PnL Analytics</h1>
+        <p className="text-sm text-zinc-400">
           Total realized PnL (all time):{' '}
           <span
             className={
               totalRealized > 0
-                ? 'text-green-600 font-semibold'
+                ? 'text-green-500 font-semibold'
                 : totalRealized < 0
-                ? 'text-red-600 font-semibold'
-                : 'font-semibold'
+                ? 'text-red-500 font-semibold'
+                : 'font-semibold text-white'
             }
           >
             {formatNumber(totalRealized, 2)}
@@ -82,6 +82,6 @@ export default async function AnalyticsPage() {
       <section className="space-y-4">
         <PnLAnalytics data={realizedTrades} />
       </section>
-    </main>
+    </div>
   );
 }

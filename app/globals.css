@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Force dark theme defaults to match your app's look */
+  --background: #000000;
+  --foreground: #e4e4e7; /* This matches text-zinc-200 */
 }
 
 @theme inline {
@@ -12,16 +13,21 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* Optional: If you want to support light mode later, keep this. 
+   But for now, the app is designed as dark-first. */
+@media (prefers-color-scheme: light) {
+  /* You can leave this empty or comment it out to enforce dark mode everywhere */
+  /* :root {
+    --background: #ffffff;
+    --foreground: #171717;
+  } */
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
-  @apply bg-slate-900 text-slate-100;
+  
+  /* CHANGE: Match layout.tsx exactly */
+  @apply bg-black text-zinc-200 antialiased;
 }

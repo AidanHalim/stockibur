@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { formatNumber } from '@/lib/format';
 
 type OpenTicker = {
   ticker: string;
@@ -38,7 +39,6 @@ export default function SellTradeForm() {
   const [selectedTicker, setSelectedTicker] = useState('');
   const [quantity, setQuantity] = useState('');
   const [price, setPrice] = useState('');
-  // CHANGE: Rename datetime -> date
   const [date, setDate] = useState('');
   const [fees, setFees] = useState('');
   const [notes, setNotes] = useState('');
@@ -53,6 +53,30 @@ export default function SellTradeForm() {
   const [allocationError, setAllocationError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Derived values
+  const sellPriceNum = Number(price) || 0;
+  const sellQtyNum = Number(quantity) || 0;
+  const totalSaleValue = sellPriceNum * sellQtyNum;
+  
+  // Calculate total realized PnL and ROI based on current allocations
+  let totalProjectedPnL = 0;
+  let totalCostBasis = 0;
+
+  if (openLots) {
+    for (const lot of openLots) {
+      const allocQty = Number(allocations[lot.buyTradeId]) || 0;
+      if (allocQty > 0 && sellPriceNum > 0) {
+        totalProjectedPnL += (sellPriceNum - lot.buyPrice) * allocQty;
+        totalCostBasis += lot.buyPrice * allocQty;
+      }
+    }
+  }
+
+  let totalRoi = 0;
+  if (totalCostBasis > 0) {
+    totalRoi = (totalProjectedPnL / totalCostBasis) * 100;
+  }
 
   // load open tickers once
   useEffect(() => {
@@ -145,10 +169,9 @@ export default function SellTradeForm() {
       }
       if (q - lot.remainingQuantity > 1e-9) {
         setAllocationError(
-          // CHANGE: .toLocaleDateString()
           `Allocation for lot at ${new Date(
             lot.buyDatetime,
-          ).toLocaleDateString()} exceeds remaining quantity (${lot.remainingQuantity}).`,
+          ).toLocaleDateString(undefined, { timeZone: 'UTC' })} exceeds remaining quantity (${lot.remainingQuantity}).`,
         );
         return;
       }
@@ -176,7 +199,6 @@ export default function SellTradeForm() {
     setError(null);
     setSuccess(null);
 
-    // CHANGE: Validate date
     if (!selectedTicker || !quantity || !price || !date) {
       setError('Ticker, quantity, price, and date are required.');
       return;
@@ -221,7 +243,6 @@ export default function SellTradeForm() {
           side: 'SELL',
           quantity: qtyNum,
           price: priceNum,
-          // CHANGE: Send date directly
           date: date,
           fees: feesNum,
           notes: notes || undefined,
@@ -285,25 +306,25 @@ export default function SellTradeForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
+    <form onSubmit={handleSubmit} className="space-y-4">
       {error && (
-        <div className="text-sm text-red-600 border border-red-200 bg-red-50 px-3 py-2 rounded">
+        <div className="text-sm text-red-400 border border-red-900 bg-red-900/20 px-3 py-2 rounded">
           {error}
         </div>
       )}
       {success && (
-        <div className="text-sm text-green-700 border border-green-200 bg-green-50 px-3 py-2 rounded">
+        <div className="text-sm text-green-400 border border-green-900 bg-green-900/20 px-3 py-2 rounded">
           {success}
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="block text-xs font-medium mb-1">Ticker</label>
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-1">
+          <label className="block text-xs font-medium text-gray-400">Ticker</label>
           <select
             value={selectedTicker}
             onChange={(e) => setSelectedTicker(e.target.value)}
-            className="w-full border rounded px-2 py-1 text-sm bg-black"
+            className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-zinc-900 text-white focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500"
             disabled={loadingTickers}
           >
             <option value="">{loadingTickers ? 'Loading...' : 'Select ticker'}</option>
@@ -315,80 +336,78 @@ export default function SellTradeForm() {
           </select>
         </div>
 
-        <div>
-          <label className="block text-xs font-medium mb-1">Quantity</label>
+        <div className="space-y-1">
+          <label className="block text-xs font-medium text-gray-400">Quantity</label>
           <input
             type="number"
             step="any"
             min="0"
             value={quantity}
             onChange={(e) => setQuantity(e.target.value)}
-            className="w-full border rounded px-2 py-1 text-sm"
+            className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500"
           />
           {maxSellQty != null && selectedTicker && (
             <p className="mt-1 text-xs text-gray-500">
-              Max sellable for {selectedTicker}: <span className="font-semibold">{maxSellQty}</span>
+              Max sellable for {selectedTicker}: <span className="font-semibold text-gray-300">{maxSellQty}</span>
             </p>
           )}
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="block text-xs font-medium mb-1">Price</label>
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-1">
+          <label className="block text-xs font-medium text-gray-400">Price</label>
           <input
             type="number"
             step="any"
             min="0"
             value={price}
             onChange={(e) => setPrice(e.target.value)}
-            className="w-full border rounded px-2 py-1 text-sm"
+            className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500"
           />
         </div>
 
-        <div>
-          {/* CHANGE: Label and input type */}
-          <label className="block text-xs font-medium mb-1">Date</label>
+        <div className="space-y-1">
+          <label className="block text-xs font-medium text-gray-400">Date</label>
           <input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="w-full border rounded px-2 py-1 text-sm"
+            className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500 [color-scheme:dark]"
           />
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="block text-xs font-medium mb-1">Fees (optional)</label>
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-1">
+          <label className="block text-xs font-medium text-gray-400">Fees (optional)</label>
           <input
             type="number"
             step="any"
             min="0"
             value={fees}
             onChange={(e) => setFees(e.target.value)}
-            className="w-full border rounded px-2 py-1 text-sm"
+            className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500"
           />
         </div>
 
-        <div>
-          <label className="block text-xs font-medium mb-1">Notes (optional)</label>
+        <div className="space-y-1">
+          <label className="block text-xs font-medium text-gray-400">Notes (optional)</label>
           <input
             type="text"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full border rounded px-2 py-1 text-sm"
-            placeholder="e.g. partial exit"
+            className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500"
           />
         </div>
       </div>
 
-      <div className="mt-3 border-t pt-3">
-        <h3 className="text-xs font-semibold mb-2">
+      <div className="mt-4 border-t border-zinc-800 pt-4">
+        <h3 className="text-xs font-semibold mb-2 text-gray-300">
           Allocate sell quantity across open lots
         </h3>
         {allocationError && (
-          <p className="text-xs text-red-600 mb-1">{allocationError}</p>
+          <p className="text-xs text-red-400 mb-2">{allocationError}</p>
         )}
 
         {loadingLots ? (
@@ -400,51 +419,95 @@ export default function SellTradeForm() {
               : 'Select a ticker to see lots.'}
           </p>
         ) : (
-          <div className="overflow-x-auto text-xs">
+          <div className="overflow-x-auto text-xs border border-zinc-700 rounded">
             <table className="min-w-full border-collapse">
               <thead>
-                <tr className="border-b bg-black">
-                  <th className="text-left py-1 px-2">Buy Date</th>
-                  <th className="text-right py-1 px-2">Buy Price</th>
-                  <th className="text-right py-1 px-2">Remaining Qty</th>
-                  <th className="text-right py-1 px-2">Sell from this lot</th>
+                <tr className="border-b border-zinc-700 bg-zinc-800 text-gray-300">
+                  <th className="text-left py-2 px-3 font-medium">Buy Date</th>
+                  <th className="text-right py-2 px-3 font-medium">Buy Price</th>
+                  <th className="text-right py-2 px-3 font-medium">Remaining</th>
+                  <th className="text-right py-2 px-3 font-medium">Sell Qty</th>
+                  <th className="text-right py-2 px-3 font-medium">Est. PnL (ROI)</th>
                 </tr>
               </thead>
               <tbody>
-                {openLots.map((lot) => (
-                  <tr key={lot.buyTradeId} className="border-b last:border-0">
-                    <td className="py-1 px-2">
-                      {/* CHANGE: .toLocaleDateString() */}
-                      {new Date(lot.buyDatetime).toLocaleDateString()}
-                    </td>
-                    <td className="py-1 px-2 text-right">{lot.buyPrice}</td>
-                    <td className="py-1 px-2 text-right">
-                      {lot.remainingQuantity}
-                    </td>
-                    <td className="py-1 px-2 text-right">
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        value={allocations[lot.buyTradeId] ?? ''}
-                        onChange={(e) =>
-                          handleAllocationChange(lot.buyTradeId, e.target.value)
-                        }
-                        className="w-24 border rounded px-1 py-0.5 text-xs"
-                      />
-                    </td>
-                  </tr>
-                ))}
+                {openLots.map((lot) => {
+                   const allocVal = Number(allocations[lot.buyTradeId]) || 0;
+                   let estPnl = null;
+                   let estRoi = null;
+
+                   if (allocVal > 0 && sellPriceNum > 0) {
+                     estPnl = (sellPriceNum - lot.buyPrice) * allocVal;
+                     if (lot.buyPrice > 0) {
+                       estRoi = ((sellPriceNum - lot.buyPrice) / lot.buyPrice) * 100;
+                     }
+                   }
+
+                   return (
+                    <tr key={lot.buyTradeId} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 transition-colors">
+                      <td className="py-2 px-3 text-gray-300">
+                        {new Date(lot.buyDatetime).toLocaleDateString(undefined, { timeZone: 'UTC' })}
+                      </td>
+                      <td className="py-2 px-3 text-right text-gray-300">{lot.buyPrice}</td>
+                      <td className="py-2 px-3 text-right text-gray-300">
+                        {lot.remainingQuantity}
+                      </td>
+                      <td className="py-2 px-3 text-right">
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={allocations[lot.buyTradeId] ?? ''}
+                          onChange={(e) =>
+                            handleAllocationChange(lot.buyTradeId, e.target.value)
+                          }
+                          className="w-20 border border-zinc-600 rounded px-1 py-0.5 text-xs bg-transparent text-white focus:outline-none focus:border-red-500 text-right"
+                        />
+                      </td>
+                      <td className="py-2 px-3 text-right font-medium">
+                        {estPnl !== null ? (
+                          <span className={estPnl >= 0 ? 'text-green-500' : 'text-red-500'}>
+                            {formatNumber(estPnl, 2)}
+                            {estRoi !== null && (
+                                <span className="text-[10px] opacity-80 ml-1">
+                                    ({estRoi >= 0 ? '+' : ''}{formatNumber(estRoi, 2)}%)
+                                </span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-gray-600">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </div>
 
+      {/* Summary Block */}
+      <div className="bg-zinc-800/50 border border-zinc-700 rounded p-3 text-sm space-y-1 mt-4">
+        <div className="flex justify-between text-gray-400">
+          <span>Total Proceeds:</span>
+          <span className="text-white font-medium">{formatNumber(totalSaleValue, 2)}</span>
+        </div>
+        <div className="flex justify-between text-gray-300 font-medium pt-2 border-t border-zinc-700">
+          <span>Est. Realized PnL:</span>
+          <span className={totalProjectedPnL >= 0 ? 'text-green-500' : 'text-red-500'}>
+            {formatNumber(totalProjectedPnL, 2)}
+            <span className="text-xs opacity-80 ml-1">
+               ({totalRoi >= 0 ? '+' : ''}{formatNumber(totalRoi, 2)}%)
+            </span>
+          </span>
+        </div>
+      </div>
+
       <button
         type="submit"
         disabled={submitting}
-        className="px-4 py-1.5 text-sm rounded bg-red-600 text-white hover:bg-red-700 disabled:opacity-60"
+        className="w-full mt-2 px-4 py-2 text-sm rounded bg-red-600 text-white font-medium hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
       >
         {submitting ? 'Saving...' : 'Add Sell'}
       </button>

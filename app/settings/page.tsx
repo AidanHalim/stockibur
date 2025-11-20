@@ -18,10 +18,11 @@ export default async function SettingsPage() {
   });
 
   return (
-    <main className="min-h-screen px-4 py-6 max-w-3xl mx-auto space-y-6">
+    <main className="min-h-screen px-4 py-6 max-w-3xl mx-auto space-y-6 text-white">
       <h1 className="text-2xl font-semibold">Settings</h1>
 
-      <section className="border rounded-lg bg-white p-4 shadow-sm space-y-4">
+      {/* Changed bg-white to bg-zinc-900 and border colors */}
+      <section className="border border-zinc-800 rounded-lg bg-zinc-900 p-4 shadow-sm space-y-4">
         <SettingsClient initialUsername={user?.email ?? ''} />
       </section>
     </main>

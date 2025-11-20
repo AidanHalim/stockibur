@@ -2,7 +2,7 @@ import { prisma } from '@/lib/db';
 import AddTradePanel from '@/components/AddTradePanel';
 import InventoryTable, {
   InventorySummary,
-  InventoryLotForClient, // Exported from component or defined locally if preferred
+  InventoryLotForClient,
 } from '@/components/InventoryTable';
 import { formatNumber, formatQuantity } from '@/lib/format';
 import { getCurrentUserId } from '@/lib/auth';
@@ -179,10 +179,11 @@ export default async function DashboardPage() {
   const totalRealizedPnl = realizedRows.reduce((sum, r) => sum + r.pnl, 0);
 
   return (
-    <main className="min-h-screen px-4 py-8 max-w-4xl mx-auto space-y-8">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
-      </header>
+    // CHANGE: Changed <main> to <div> to avoid conflict with layout.tsx
+    <div className="w-full max-w-4xl mx-auto px-4 py-8 space-y-8">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold text-white">Dashboard</h1>
+      </div>
 
       {/* Add Trade panel (Buy vs Sell forms) */}
       <section className="flex justify-center my-4">
@@ -192,7 +193,7 @@ export default async function DashboardPage() {
       {/* Inventory / Unrealized */}
       <section>
         <div className="flex items-center justify-between mb-2">
-          <h2 className="text-lg font-medium">Inventory (Unrealized)</h2>
+          <h2 className="text-lg font-medium text-white">Inventory (Unrealized)</h2>
         </div>
         <InventoryTable summaries={inventorySummaries} />
       </section>
@@ -200,16 +201,16 @@ export default async function DashboardPage() {
       {/* Realized PnL */}
       <section>
         <div className="flex items-center justify-between mb-2">
-          <h2 className="text-lg font-medium">Realized (Closed Lots)</h2>
-          <div className="text-sm">
+          <h2 className="text-lg font-medium text-white">Realized (Closed Lots)</h2>
+          <div className="text-sm text-zinc-400">
             Total Realized PnL:{' '}
             <span
               className={
                 totalRealizedPnl > 0
-                  ? 'text-green-600 font-semibold'
+                  ? 'text-green-500 font-semibold'
                   : totalRealizedPnl < 0
-                  ? 'text-red-600 font-semibold'
-                  : 'font-semibold'
+                  ? 'text-red-500 font-semibold'
+                  : 'font-semibold text-white'
               }
             >
               {formatNumber(totalRealizedPnl, 2)}
@@ -217,38 +218,38 @@ export default async function DashboardPage() {
           </div>
         </div>
         {realizedRows.length === 0 ? (
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-zinc-500">
             No realized PnL yet. When you sell and allocate lots, closed
             portions will appear here.
           </p>
         ) : (
-          <div className="overflow-x-auto text-sm">
+          <div className="overflow-x-auto text-sm border border-zinc-800 rounded-lg">
             <table className="min-w-full border-collapse">
               <thead>
-                <tr className="border-b bg-black">
-                  <th className="text-left py-2 px-2">Ticker</th>
-                  <th className="text-left py-2 px-2">Buy Date</th>
-                  <th className="text-right py-2 px-2">Buy Price</th>
-                  <th className="text-left py-2 px-2">Sell Date</th>
-                  <th className="text-right py-2 px-2">Sell Price</th>
-                  <th className="text-right py-2 px-2">Quantity</th>
-                  <th className="text-right py-2 px-2">Realized PnL</th>
+                <tr className="border-b border-zinc-700 bg-zinc-900 text-zinc-300">
+                  <th className="text-left py-2 px-3 font-medium">Ticker</th>
+                  <th className="text-left py-2 px-3 font-medium">Buy Date</th>
+                  <th className="text-right py-2 px-3 font-medium">Buy Price</th>
+                  <th className="text-left py-2 px-3 font-medium">Sell Date</th>
+                  <th className="text-right py-2 px-3 font-medium">Sell Price</th>
+                  <th className="text-right py-2 px-3 font-medium">Quantity</th>
+                  <th className="text-right py-2 px-3 font-medium">Realized PnL</th>
                 </tr>
               </thead>
               <tbody>
                 {realizedRows.map((r, idx) => (
-                  <tr key={idx} className="border-b last:border-0">
-                    <td className="py-2 px-2 font-mono">{r.ticker}</td>
-                    <td className="py-2 px-2">
+                  <tr key={idx} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-900/50 transition-colors">
+                    <td className="py-2 px-3 font-mono text-zinc-300">{r.ticker}</td>
+                    <td className="py-2 px-3 text-zinc-400">
                       {r.buyDatetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}
                     </td>
-                    <td className="py-2 px-2 text-right">{formatNumber(r.buyPrice, 2)}</td>
-                    <td className="py-2 px-2">
+                    <td className="py-2 px-3 text-right text-zinc-400">{formatNumber(r.buyPrice, 2)}</td>
+                    <td className="py-2 px-3 text-zinc-400">
                       {r.sellDatetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}
                     </td>
-                    <td className="py-2 px-2 text-right">{formatNumber(r.sellPrice, 2)}</td>
-                    <td className="py-2 px-2 text-right">{formatQuantity(r.quantity)}</td>
-                    <td className="py-2 px-2 text-right">
+                    <td className="py-2 px-3 text-right text-zinc-400">{formatNumber(r.sellPrice, 2)}</td>
+                    <td className="py-2 px-3 text-right text-zinc-400">{formatQuantity(r.quantity)}</td>
+                    <td className="py-2 px-3 text-right">
                       {(() => {
                         let roiText: string | null = null;
                         if (r.buyPrice > 0) {
@@ -258,10 +259,10 @@ export default async function DashboardPage() {
 
                         const pnlClass =
                           r.pnl > 0
-                            ? 'text-green-600 font-semibold'
+                            ? 'text-green-500 font-medium'
                             : r.pnl < 0
-                            ? 'text-red-600 font-semibold'
-                            : '';
+                            ? 'text-red-500 font-medium'
+                            : 'text-zinc-400';
 
                         return (
                           <span className={pnlClass}>
@@ -278,6 +279,6 @@ export default async function DashboardPage() {
           </div>
         )}
       </section>
-    </main>
+    </div>
   );
 }

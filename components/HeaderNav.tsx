@@ -1,4 +1,3 @@
-// components/HeaderNav.tsx
 'use client';
 
 import Link from 'next/link';
@@ -35,13 +34,13 @@ export default function HeaderNav() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
-      <Link href="/" className="text-sm font-semibold text-white">
-        Lot Tracker
+      <Link href="/" className="text-sm font-bold text-white tracking-wide">
+        LOT TRACKER
       </Link>
 
       {!isAuthRoute && (
-        <div className="flex items-center gap-4">
-          <nav className="flex items-center gap-4 text-white">
+        <div className="flex items-center gap-6">
+          <nav className="flex items-center gap-6 text-sm">
             <NavLink href="/dashboard" pathname={pathname}>
               Dashboard
             </NavLink>
@@ -60,7 +59,7 @@ export default function HeaderNav() {
             type="button"
             onClick={handleLogout}
             disabled={loggingOut}
-            className="text-xs px-3 py-1.5 rounded-md border border-gray-400 text-white hover:bg-gray-800 disabled:opacity-60"
+            className="text-xs px-3 py-1.5 rounded-md border border-zinc-700 text-zinc-400 hover:text-white hover:border-zinc-500 hover:bg-zinc-900 transition-all disabled:opacity-60"
           >
             {loggingOut ? 'Logging out…' : 'Log out'}
           </button>
@@ -81,11 +80,14 @@ function NavLink({
 }) {
   const active =
     pathname === href || (pathname && pathname.startsWith(href + '/'));
-  const base = 'hover:text-blue-300 text-sm';
-  const activeClass = 'font-semibold text-blue-300';
+  
+  // CHANGE: Dark mode friendly colors
+  const base = 'transition-colors duration-200';
+  const activeClass = 'text-white font-medium';
+  const inactiveClass = 'text-zinc-400 hover:text-zinc-200';
 
   return (
-    <Link href={href} className={`${base} ${active ? activeClass : ''}`}>
+    <Link href={href} className={`${base} ${active ? activeClass : inactiveClass}`}>
       {children}
     </Link>
   );
