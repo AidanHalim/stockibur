@@ -38,7 +38,8 @@ export default function SellTradeForm() {
   const [selectedTicker, setSelectedTicker] = useState('');
   const [quantity, setQuantity] = useState('');
   const [price, setPrice] = useState('');
-  const [datetime, setDatetime] = useState('');
+  // CHANGE: Rename datetime -> date
+  const [date, setDate] = useState('');
   const [fees, setFees] = useState('');
   const [notes, setNotes] = useState('');
 
@@ -144,9 +145,10 @@ export default function SellTradeForm() {
       }
       if (q - lot.remainingQuantity > 1e-9) {
         setAllocationError(
+          // CHANGE: .toLocaleDateString()
           `Allocation for lot at ${new Date(
             lot.buyDatetime,
-          ).toLocaleString()} exceeds remaining quantity (${lot.remainingQuantity}).`,
+          ).toLocaleDateString()} exceeds remaining quantity (${lot.remainingQuantity}).`,
         );
         return;
       }
@@ -174,8 +176,9 @@ export default function SellTradeForm() {
     setError(null);
     setSuccess(null);
 
-    if (!selectedTicker || !quantity || !price || !datetime) {
-      setError('Ticker, quantity, price, and datetime are required.');
+    // CHANGE: Validate date
+    if (!selectedTicker || !quantity || !price || !date) {
+      setError('Ticker, quantity, price, and date are required.');
       return;
     }
 
@@ -218,7 +221,8 @@ export default function SellTradeForm() {
           side: 'SELL',
           quantity: qtyNum,
           price: priceNum,
-          datetime: new Date(datetime).toISOString(),
+          // CHANGE: Send date directly
+          date: date,
           fees: feesNum,
           notes: notes || undefined,
         }),
@@ -263,7 +267,7 @@ export default function SellTradeForm() {
       setSelectedTicker('');
       setQuantity('');
       setPrice('');
-      setDatetime('');
+      setDate('');
       setFees('');
       setNotes('');
       setOpenLots(null);
@@ -343,11 +347,12 @@ export default function SellTradeForm() {
         </div>
 
         <div>
-          <label className="block text-xs font-medium mb-1">Date &amp; Time</label>
+          {/* CHANGE: Label and input type */}
+          <label className="block text-xs font-medium mb-1">Date</label>
           <input
-            type="datetime-local"
-            value={datetime}
-            onChange={(e) => setDatetime(e.target.value)}
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
             className="w-full border rounded px-2 py-1 text-sm"
           />
         </div>
@@ -409,7 +414,8 @@ export default function SellTradeForm() {
                 {openLots.map((lot) => (
                   <tr key={lot.buyTradeId} className="border-b last:border-0">
                     <td className="py-1 px-2">
-                      {new Date(lot.buyDatetime).toLocaleString()}
+                      {/* CHANGE: .toLocaleDateString() */}
+                      {new Date(lot.buyDatetime).toLocaleDateString()}
                     </td>
                     <td className="py-1 px-2 text-right">{lot.buyPrice}</td>
                     <td className="py-1 px-2 text-right">

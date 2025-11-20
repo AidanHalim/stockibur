@@ -1,8 +1,8 @@
-// app/dashboard/page.tsx
 import { prisma } from '@/lib/db';
 import AddTradePanel from '@/components/AddTradePanel';
 import InventoryTable, {
   InventorySummary,
+  InventoryLotForClient, // Exported from component or defined locally if preferred
 } from '@/components/InventoryTable';
 import { formatNumber, formatQuantity } from '@/lib/format';
 import { getCurrentUserId } from '@/lib/auth';
@@ -19,20 +19,11 @@ type RealizedRow = {
   pnl: number;
 };
 
-// For server → client serialization of inventory lots
-type InventoryLotForClient = {
-  buyDatetime: string; // ISO
-  buyPrice: number;
-  originalQuantity: number;
-  remainingQuantity: number;
-};
-
 export const dynamic = 'force-dynamic';
 
 export default async function DashboardPage() {
   const userId = await getCurrentUserId();
   if (!userId) {
-    // Should already be handled by middleware, but this is a safe guard
     redirect('/login');
   }
   // Fetch base data SEQUENTIALLY (Supabase free pool is tiny)
@@ -77,7 +68,7 @@ export default async function DashboardPage() {
     ];
   });
 
-  // Group inventory lots by ticker → summary + details for modal
+  // Group inventory lots by ticker -> summary + details for modal
   const summaryMap = new Map<
     string,
     {
@@ -158,7 +149,6 @@ export default async function DashboardPage() {
       });
     } catch (err) {
       console.error('Error loading ticker prices:', err);
-      // If this fails we just show empty price inputs
     }
   }
 
@@ -196,8 +186,8 @@ export default async function DashboardPage() {
 
       {/* Add Trade panel (Buy vs Sell forms) */}
       <section className="flex justify-center my-4">
-      <AddTradePanel />
-    </section>
+        <AddTradePanel />
+      </section>
 
       {/* Inventory / Unrealized */}
       <section>
@@ -250,11 +240,11 @@ export default async function DashboardPage() {
                   <tr key={idx} className="border-b last:border-0">
                     <td className="py-2 px-2 font-mono">{r.ticker}</td>
                     <td className="py-2 px-2">
-                      {r.buyDatetime.toLocaleString()}
+                      {r.buyDatetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}
                     </td>
                     <td className="py-2 px-2 text-right">{formatNumber(r.buyPrice, 2)}</td>
                     <td className="py-2 px-2">
-                      {r.sellDatetime.toLocaleString()}
+                      {r.sellDatetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}
                     </td>
                     <td className="py-2 px-2 text-right">{formatNumber(r.sellPrice, 2)}</td>
                     <td className="py-2 px-2 text-right">{formatQuantity(r.quantity)}</td>

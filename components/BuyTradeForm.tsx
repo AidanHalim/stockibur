@@ -9,7 +9,8 @@ export default function BuyTradeForm() {
   const [ticker, setTicker] = useState('');
   const [quantity, setQuantity] = useState('');
   const [price, setPrice] = useState('');
-  const [datetime, setDatetime] = useState('');
+  // CHANGE: Rename datetime -> date
+  const [date, setDate] = useState('');
   const [fees, setFees] = useState('');
   const [notes, setNotes] = useState('');
 
@@ -23,8 +24,9 @@ export default function BuyTradeForm() {
     setSuccess(null);
 
     const upperTicker = ticker.trim().toUpperCase();
-    if (!upperTicker || !quantity || !price || !datetime) {
-      setError('Ticker, quantity, price, and datetime are required.');
+    // CHANGE: Validate 'date'
+    if (!upperTicker || !quantity || !price || !date) {
+      setError('Ticker, quantity, price, and date are required.');
       return;
     }
 
@@ -48,7 +50,8 @@ export default function BuyTradeForm() {
           side: 'BUY',
           quantity: qtyNum,
           price: priceNum,
-          datetime: new Date(datetime).toISOString(),
+          // CHANGE: Send 'date' directly (YYYY-MM-DD)
+          date: date,
           fees: feesNum,
           notes: notes || undefined,
         }),
@@ -63,7 +66,7 @@ export default function BuyTradeForm() {
       setTicker('');
       setQuantity('');
       setPrice('');
-      setDatetime('');
+      setDate('');
       setFees('');
       setNotes('');
 
@@ -127,11 +130,12 @@ export default function BuyTradeForm() {
         </div>
 
         <div>
-          <label className="block text-xs font-medium mb-1">Date &amp; Time</label>
+          {/* CHANGE: Label and Input type */}
+          <label className="block text-xs font-medium mb-1">Date</label>
           <input
-            type="datetime-local"
-            value={datetime}
-            onChange={(e) => setDatetime(e.target.value)}
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
             className="w-full border rounded px-2 py-1 text-sm"
           />
         </div>

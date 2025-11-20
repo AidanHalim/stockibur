@@ -5,9 +5,6 @@ import { formatNumber } from '@/lib/format';
 import { getCurrentUserId } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 
-
-const DEFAULT_USER_ID = 'user_default';
-
 type RealizedTradeForClient = {
   ticker: string;
   quantity: number;

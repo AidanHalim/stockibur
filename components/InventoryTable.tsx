@@ -1,10 +1,9 @@
-// components/InventoryTable.tsx
 'use client';
 
 import { useEffect, useState } from 'react';
 import { formatNumber, formatQuantity } from '@/lib/format';
 
-type InventoryLot = {
+export type InventoryLotForClient = {
   buyDatetime: string; // ISO string
   buyPrice: number;
   originalQuantity: number;
@@ -15,7 +14,7 @@ export type InventorySummary = {
   ticker: string;
   totalRemaining: number;
   avgBuyPrice: number;
-  lots: InventoryLot[];
+  lots: InventoryLotForClient[];
   initialCurrentPrice?: number | null;
   initialUpdatedAt?: string | null;
 };
@@ -160,7 +159,9 @@ export default function InventoryTable({ summaries }: Props) {
   function formatUpdatedAt(updatedAt: string | null) {
     if (!updatedAt) return 'Not set';
     const d = new Date(updatedAt);
-    return `Last updated: ${d.toLocaleDateString()}`;
+    // Keep timestamp here for price updates? Or just date? 
+    // Assuming price updates usually need time context, keeping default.
+    return `Last updated: ${d.toLocaleString()}`; 
   }
 
   function computePnl(
@@ -188,9 +189,8 @@ export default function InventoryTable({ summaries }: Props) {
     return { text, roiText, className };
   }
 
-
   function computeLotPnl(
-    lot: InventoryLot,
+    lot: InventoryLotForClient,
     ticker: string,
   ): { text: string; roiText: string | null; className: string } {
     const ps = priceState[ticker];
@@ -214,7 +214,6 @@ export default function InventoryTable({ summaries }: Props) {
 
     return { text, roiText, className };
   }
-
 
   return (
     <>
@@ -267,7 +266,7 @@ export default function InventoryTable({ summaries }: Props) {
                             onChange={(e) =>
                               handlePriceChange(row.ticker, e.target.value)
                             }
-                            className="w-24 border rounded px-1 py-0.5 text-xs text-right"
+                            className="w-24 border rounded px-1 py-0.5 text-xs text-right bg-gray-800 text-white border-gray-600"
                             placeholder="Price"
                           />
                           <button
@@ -279,7 +278,7 @@ export default function InventoryTable({ summaries }: Props) {
                             {ps?.saving ? 'Saving…' : 'Save'}
                           </button>
                         </div>
-                        <div className="text-[10px] text-white">
+                        <div className="text-[10px] text-gray-400">
                           {formatUpdatedAt(ps?.updatedAt ?? null)}
                         </div>
                         {ps?.error && (
@@ -302,26 +301,25 @@ export default function InventoryTable({ summaries }: Props) {
           </table>
         </div>
       )}
-      
 
       {/* Modal for detailed lots */}
       {selected && (
         <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/40"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 backdrop-blur-sm"
           onClick={() => setSelected(null)}
         >
           <div
-            className="bg-black rounded-lg shadow-lg max-w-xl w-full mx-4 p-4 text-sm"
+            className="bg-zinc-900 rounded-lg shadow-lg max-w-xl w-full mx-4 p-4 text-sm border border-gray-800"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-2">
-              <h3 className="text-base font-semibold">
+              <h3 className="text-base font-semibold text-white">
                 {selected.ticker} – Lot Details
               </h3>
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                className="text-xs px-2 py-1 rounded border border-gray-300 hover:bg-black"
+                className="text-xs px-2 py-1 rounded border border-gray-600 text-gray-300 hover:bg-black"
               >
                 Close
               </button>
@@ -329,12 +327,12 @@ export default function InventoryTable({ summaries }: Props) {
             <div className="overflow-x-auto">
               <table className="min-w-full border-collapse text-xs">
                 <thead>
-                  <tr className="border-b">
-                    <th className="text-left py-1 px-2">Buy Date</th>
-                    <th className="text-right py-1 px-2">Buy Price</th>
-                    <th className="text-right py-1 px-2">Original Qty</th>
-                    <th className="text-right py-1 px-2">Remaining Qty</th>
-                    <th className="text-right py-1 px-2">Unrealized PnL</th>
+                  <tr className="border-b border-gray-700">
+                    <th className="text-left py-1 px-2 text-gray-300">Buy Date</th>
+                    <th className="text-right py-1 px-2 text-gray-300">Buy Price</th>
+                    <th className="text-right py-1 px-2 text-gray-300">Original Qty</th>
+                    <th className="text-right py-1 px-2 text-gray-300">Remaining Qty</th>
+                    <th className="text-right py-1 px-2 text-gray-300">Unrealized PnL</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -342,17 +340,18 @@ export default function InventoryTable({ summaries }: Props) {
                     const pnlInfo = computeLotPnl(lot, selected.ticker);
 
                     return (
-                      <tr key={idx} className="border-b last:border-0">
-                        <td className="py-1 px-2">
-                          {new Date(lot.buyDatetime).toLocaleString()}
+                      <tr key={idx} className="border-b border-gray-800 last:border-0 hover:bg-zinc-800">
+                        <td className="py-1 px-2 text-gray-200">
+                           {/* CHANGE: toLocaleDateString with UTC */}
+                          {new Date(lot.buyDatetime).toLocaleDateString(undefined, { timeZone: 'UTC' })}
                         </td>
-                        <td className="py-1 px-2 text-right">
+                        <td className="py-1 px-2 text-right text-gray-200">
                           {formatNumber(lot.buyPrice, 2)}
                         </td>
-                        <td className="py-1 px-2 text-right">
+                        <td className="py-1 px-2 text-right text-gray-200">
                           {formatQuantity(lot.originalQuantity)}
                         </td>
-                        <td className="py-1 px-2 text-right">
+                        <td className="py-1 px-2 text-right text-gray-200">
                           {formatQuantity(lot.remainingQuantity)}
                         </td>
                         <td className="py-1 px-2 text-right">

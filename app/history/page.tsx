@@ -45,7 +45,7 @@ export default async function HistoryPage() {
             <table className="min-w-full text-sm border-collapse">
               <thead>
                 <tr className="border-b bg-black">
-                  <th className="text-left py-2 px-2">Date/Time</th>
+                  <th className="text-left py-2 px-2">Date</th>
                   <th className="text-left py-2 px-2">Ticker</th>
                   <th className="text-left py-2 px-2">Side</th>
                   <th className="text-right py-2 px-2">Quantity</th>

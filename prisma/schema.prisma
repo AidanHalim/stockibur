@@ -24,7 +24,7 @@ model Trade {
   side      TradeSide
   quantity  Float
   price     Float
-  datetime  DateTime
+  datetime  DateTime @db.Date
   fees      Float?
   notes     String?
 

@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getCurrentUserId } from '@/lib/auth';
 
-// GET /api/trades  -> list trades (optionally filter by ticker)
+// GET /api/trades -> list trades (optionally filter by ticker)
 export async function GET(req: Request) {
   try {
     const userId = await getCurrentUserId();
@@ -37,7 +37,7 @@ export async function GET(req: Request) {
   }
 }
 
-// POST /api/trades  -> create a BUY or simple SELL trade
+// POST /api/trades -> create a BUY or simple SELL trade
 export async function POST(req: Request) {
   try {
     const userId = await getCurrentUserId();
@@ -49,12 +49,11 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { ticker, side, quantity, price, datetime, fees, notes } = body;
+    const { ticker, side, quantity, price, date, fees, notes } = body;
 
-    // Basic validation
-    if (!ticker || !side || quantity == null || price == null || !datetime) {
+    if (!ticker || !side || quantity == null || price == null || !date) {
       return NextResponse.json(
-        { ok: false, error: 'ticker, side, quantity, price, datetime are required' },
+        { ok: false, error: 'ticker, side, quantity, price, date are required' },
         { status: 400 },
       );
     }
@@ -73,7 +72,7 @@ export async function POST(req: Request) {
         side,
         quantity: Number(quantity),
         price: Number(price),
-        datetime: new Date(datetime), // expect ISO string
+        datetime: new Date(date), 
         ...(fees != null && { fees: Number(fees) }),
         ...(notes && { notes: String(notes) }),
       },
