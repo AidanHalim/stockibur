@@ -4,7 +4,9 @@ import { formatNumber } from '@/lib/format';
 import { getCurrentUserId } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 
+// Updated type to include ID
 type RealizedTradeForClient = {
+  sellTradeId: string; // Added for editing
   ticker: string;
   quantity: number;
   buyPrice: number;
@@ -42,6 +44,7 @@ export default async function AnalyticsPage() {
       const pnl = (sellPrice - buyPrice) * qty;
 
       return {
+        sellTradeId: sell.id as string, // Pass the ID
         ticker: buy.ticker as string,
         quantity: qty,
         buyPrice,
@@ -59,7 +62,6 @@ export default async function AnalyticsPage() {
   );
 
   return (
-    // CHANGE: Changed <main> to <div>
     <div className="w-full max-w-4xl mx-auto px-4 py-8 space-y-8">
       <header className="flex flex-col gap-2 border-b border-zinc-800 pb-6">
         <h1 className="text-2xl font-semibold text-white">PnL Analytics</h1>

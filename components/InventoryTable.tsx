@@ -1,9 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { formatNumber, formatQuantity } from '@/lib/format';
+import EditTradeModal from './EditTradeModal';
 
 export type InventoryLotForClient = {
+  id: string; // Added ID for editing
   buyDatetime: string; // ISO string
   buyPrice: number;
   originalQuantity: number;
@@ -30,8 +33,24 @@ type RowPriceState = {
   error: string | null;
 };
 
+// Need Trade type for modal
+type Trade = {
+  id: string;
+  ticker: string;
+  side: 'BUY' | 'SELL';
+  quantity: number;
+  price: number;
+  datetime: Date; 
+  fees: number | null;
+  notes: string | null;
+};
+
 export default function InventoryTable({ summaries }: Props) {
+  const router = useRouter();
   const [selected, setSelected] = useState<InventorySummary | null>(null);
+  
+  // For editing logic
+  const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
 
   const [priceState, setPriceState] = useState<Record<string, RowPriceState>>(
     () => {
@@ -51,7 +70,7 @@ export default function InventoryTable({ summaries }: Props) {
     },
   );
 
-  // Sync if summaries change (e.g. new ticker appears)
+  // Sync if summaries change
   useEffect(() => {
     setPriceState((prev) => {
       const next: Record<string, RowPriceState> = { ...prev };
@@ -68,7 +87,6 @@ export default function InventoryTable({ summaries }: Props) {
           };
         }
       }
-      // Remove rows that disappeared
       const tickers = new Set(summaries.map((s) => s.ticker));
       for (const key of Object.keys(next)) {
         if (!tickers.has(key)) {
@@ -156,10 +174,29 @@ export default function InventoryTable({ summaries }: Props) {
     }
   }
 
+  async function handleEdit(tradeId: string) {
+    try {
+      const res = await fetch(`/api/trades/${tradeId}`);
+      const data = await res.json();
+      if (data.ok) {
+        const trade = {
+          ...data.trade,
+          datetime: new Date(data.trade.datetime),
+        };
+        setEditingTrade(trade);
+      } else {
+        alert('Failed to load trade details');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Error loading trade details');
+    }
+  }
+
   function formatUpdatedAt(updatedAt: string | null) {
     if (!updatedAt) return 'Not set';
     const d = new Date(updatedAt);
-    return `${d.toLocaleDateString(undefined, { timeZone: 'UTC' })}`; 
+    return `Last updated: ${d.toLocaleDateString(undefined, { timeZone: 'UTC' })}`; 
   }
 
   function computePnl(
@@ -276,7 +313,7 @@ export default function InventoryTable({ summaries }: Props) {
                             {ps?.saving ? '...' : 'Save'}
                           </button>
                         </div>
-                        <div className="text-[10px] text-zinc-400">
+                        <div className="text-[10px] text-zinc-500">
                           {formatUpdatedAt(ps?.updatedAt ?? null)}
                         </div>
                         {ps?.error && (
@@ -338,9 +375,13 @@ export default function InventoryTable({ summaries }: Props) {
                     const pnlInfo = computeLotPnl(lot, selected.ticker);
 
                     return (
-                      <tr key={idx} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 transition-colors">
+                      <tr 
+                        key={idx} 
+                        onClick={() => handleEdit(lot.id)}
+                        className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800 cursor-pointer transition-colors"
+                        title="Click to edit this Buy trade"
+                      >
                         <td className="py-2 px-3 text-zinc-400">
-                           {/* CHANGE: toLocaleDateString with UTC */}
                           {new Date(lot.buyDatetime).toLocaleDateString(undefined, { timeZone: 'UTC' })}
                         </td>
                         <td className="py-2 px-3 text-right text-zinc-400">
@@ -366,6 +407,17 @@ export default function InventoryTable({ summaries }: Props) {
             </div>
           </div>
         </div>
+      )}
+
+      {editingTrade && (
+        <EditTradeModal
+          trade={editingTrade}
+          onClose={() => {
+            setEditingTrade(null);
+            router.refresh();
+          }}
+          onSwitch={handleEdit}
+        />
       )}
     </>
   );

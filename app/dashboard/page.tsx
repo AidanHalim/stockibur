@@ -4,20 +4,10 @@ import InventoryTable, {
   InventorySummary,
   InventoryLotForClient,
 } from '@/components/InventoryTable';
-import { formatNumber, formatQuantity } from '@/lib/format';
+import RealizedTable, { RealizedRow } from '@/components/RealizedTable';
+import { formatNumber } from '@/lib/format';
 import { getCurrentUserId } from '@/lib/auth';
 import { redirect } from 'next/navigation';
-
-// local type for realized rows
-type RealizedRow = {
-  ticker: string;
-  quantity: number;
-  buyPrice: number;
-  sellPrice: number;
-  buyDatetime: Date;
-  sellDatetime: Date;
-  pnl: number;
-};
 
 export const dynamic = 'force-dynamic';
 
@@ -59,6 +49,7 @@ export default async function DashboardPage() {
 
     return [
       {
+        id: buy.id as string, // PASSING ID for edit support
         ticker: buy.ticker as string,
         buyDatetime: buy.datetime as Date,
         buyPrice: buy.price as number,
@@ -94,6 +85,7 @@ export default async function DashboardPage() {
     entry.totalRemaining += remaining;
     entry.totalCost += lot.buyPrice * remaining;
     entry.lots.push({
+      id: lot.id,
       buyDatetime: lot.buyDatetime.toISOString(),
       buyPrice: lot.buyPrice,
       originalQuantity: lot.originalQuantity,
@@ -162,6 +154,7 @@ export default async function DashboardPage() {
     const pnl = (sellPrice - buyPrice) * qty;
 
     return {
+      sellTradeId: sell.id as string, // PASSING ID for edit support
       ticker: buy.ticker as string,
       quantity: qty,
       buyPrice,
@@ -179,7 +172,6 @@ export default async function DashboardPage() {
   const totalRealizedPnl = realizedRows.reduce((sum, r) => sum + r.pnl, 0);
 
   return (
-    // CHANGE: Changed <main> to <div> to avoid conflict with layout.tsx
     <div className="w-full max-w-4xl mx-auto px-4 py-8 space-y-8">
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold text-white">Dashboard</h1>
@@ -217,67 +209,8 @@ export default async function DashboardPage() {
             </span>
           </div>
         </div>
-        {realizedRows.length === 0 ? (
-          <p className="text-sm text-zinc-500">
-            No realized PnL yet. When you sell and allocate lots, closed
-            portions will appear here.
-          </p>
-        ) : (
-          <div className="overflow-x-auto text-sm border border-zinc-800 rounded-lg">
-            <table className="min-w-full border-collapse">
-              <thead>
-                <tr className="border-b border-zinc-700 bg-zinc-900 text-zinc-300">
-                  <th className="text-left py-2 px-3 font-medium">Ticker</th>
-                  <th className="text-left py-2 px-3 font-medium">Buy Date</th>
-                  <th className="text-right py-2 px-3 font-medium">Buy Price</th>
-                  <th className="text-left py-2 px-3 font-medium">Sell Date</th>
-                  <th className="text-right py-2 px-3 font-medium">Sell Price</th>
-                  <th className="text-right py-2 px-3 font-medium">Quantity</th>
-                  <th className="text-right py-2 px-3 font-medium">Realized PnL</th>
-                </tr>
-              </thead>
-              <tbody>
-                {realizedRows.map((r, idx) => (
-                  <tr key={idx} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-900/50 transition-colors">
-                    <td className="py-2 px-3 font-mono text-zinc-300">{r.ticker}</td>
-                    <td className="py-2 px-3 text-zinc-400">
-                      {r.buyDatetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}
-                    </td>
-                    <td className="py-2 px-3 text-right text-zinc-400">{formatNumber(r.buyPrice, 2)}</td>
-                    <td className="py-2 px-3 text-zinc-400">
-                      {r.sellDatetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}
-                    </td>
-                    <td className="py-2 px-3 text-right text-zinc-400">{formatNumber(r.sellPrice, 2)}</td>
-                    <td className="py-2 px-3 text-right text-zinc-400">{formatQuantity(r.quantity)}</td>
-                    <td className="py-2 px-3 text-right">
-                      {(() => {
-                        let roiText: string | null = null;
-                        if (r.buyPrice > 0) {
-                          const roi = ((r.sellPrice - r.buyPrice) / r.buyPrice) * 100;
-                          roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
-                        }
-
-                        const pnlClass =
-                          r.pnl > 0
-                            ? 'text-green-500 font-medium'
-                            : r.pnl < 0
-                            ? 'text-red-500 font-medium'
-                            : 'text-zinc-400';
-
-                        return (
-                          <span className={pnlClass}>
-                            {formatNumber(r.pnl, 2)}
-                            {roiText && ` (${roiText})`}
-                          </span>
-                        );
-                      })()}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {/* Using the new client component to enable edit clicks */}
+        <RealizedTable rows={realizedRows} />
       </section>
     </div>
   );

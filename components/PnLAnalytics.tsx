@@ -1,9 +1,12 @@
 'use client';
 
 import { useMemo, useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import { formatNumber, formatQuantity } from '@/lib/format';
+import EditTradeModal from './EditTradeModal';
 
 type RealizedTrade = {
+  sellTradeId: string; // Added
   ticker: string;
   quantity: number;
   buyPrice: number;
@@ -27,11 +30,25 @@ type Bucket = {
   trades: RealizedTrade[];
 };
 
+// Partial Trade type needed for the EditModal state
+type Trade = {
+  id: string;
+  ticker: string;
+  side: 'BUY' | 'SELL';
+  quantity: number;
+  price: number;
+  datetime: Date; 
+  fees: number | null;
+  notes: string | null;
+};
+
 export default function PnLAnalytics({ data }: Props) {
+  const router = useRouter();
   const [timeframe, setTimeframe] = useState<Timeframe>('monthly');
-  const [selectedBucket, setSelectedBucket] = useState<Bucket | null>(
-    null,
-  );
+  const [selectedBucket, setSelectedBucket] = useState<Bucket | null>(null);
+  
+  // Editing state
+  const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
 
   const buckets = useMemo(
     () => buildBuckets(data, timeframe),
@@ -56,6 +73,26 @@ export default function PnLAnalytics({ data }: Props) {
       chartRef.current.scrollLeft = chartRef.current.scrollWidth;
     }
   }, [buckets, timeframe]);
+
+  // Handle clicking a log row to edit
+  async function handleEdit(tradeId: string) {
+    try {
+      const res = await fetch(`/api/trades/${tradeId}`);
+      const data = await res.json();
+      if (data.ok) {
+        const trade = {
+          ...data.trade,
+          datetime: new Date(data.trade.datetime),
+        };
+        setEditingTrade(trade);
+      } else {
+        alert('Failed to load trade details');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Error loading trade details');
+    }
+  }
 
   return (
     <>
@@ -121,14 +158,14 @@ export default function PnLAnalytics({ data }: Props) {
                     className="flex flex-col items-center min-w-[48px] cursor-pointer focus:outline-none group"
                     onClick={() => setSelectedBucket(b)}
                   >
-                    <div className="text-[10px] mb-1 text-gray-300 group-hover:text-white transition-colors">
+                    <div className="text-[10px] mb-1 text-gray-500 group-hover:text-white transition-colors">
                       {formatNumber(b.pnl, 0)}
                     </div>
                     <div
                       className={`w-6 rounded-t ${color} hover:opacity-80 transition-opacity`}
                       style={{ height }}
                     />
-                    <div className="mt-1 text-[10px] text-center text-gray-300 break-words group-hover:text-white group-hover:underline transition-colors">
+                    <div className="mt-1 text-[10px] text-center text-gray-500 break-words group-hover:text-white group-hover:underline transition-colors">
                       {b.labelShort}
                     </div>
                   </button>
@@ -220,7 +257,12 @@ export default function PnLAnalytics({ data }: Props) {
                   </thead>
                   <tbody>
                     {selectedBucket.trades.map((t, idx) => (
-                      <tr key={idx} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 transition-colors">
+                      <tr 
+                        key={idx} 
+                        onClick={() => handleEdit(t.sellTradeId)}
+                        className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 cursor-pointer transition-colors"
+                        title="Click to edit sell trade"
+                      >
                         <td className="py-2 px-3 font-mono text-gray-300">
                           {t.ticker}
                         </td>
@@ -265,6 +307,19 @@ export default function PnLAnalytics({ data }: Props) {
           </div>
         </div>
       )}
+
+      {/* Edit Modal */}
+      {editingTrade && (
+        <EditTradeModal
+          trade={editingTrade}
+          onClose={() => {
+            setEditingTrade(null);
+            // If needed, force a refresh or update context
+            router.refresh();
+          }}
+          onSwitch={handleEdit} // Allow navigation between related trades
+        />
+      )}
     </>
   );
 }
@@ -302,7 +357,6 @@ function buildBuckets(data: RealizedTrade[], tf: Timeframe): Bucket[] {
   }
 
   if (sellDates.length === 0) {
-    // No trades in this timeframe (e.g. YTD but no trades this year)
     return [];
   }
 
@@ -350,11 +404,6 @@ function buildBuckets(data: RealizedTrade[], tf: Timeframe): Bucket[] {
 
 /**
  * Generate continuous intervals between minDate and maxDate for the given timeframe.
- * - daily: every weekday between min & max
- * - weekly: every ISO week between min & max
- * - monthly: every month between min & max
- * - yearly: every year between min & max
- * - ytd: every weekday from Jan 1 this year to either maxDate or today (whichever is earlier)
  */
 function generateIntervals(
   minDate: Date,
