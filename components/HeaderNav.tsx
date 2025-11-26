@@ -22,7 +22,6 @@ export default function HeaderNav() {
     try {
       const res = await fetch('/api/auth/logout', { method: 'POST' });
       if (!res.ok) {
-        // if API failed, re-enable the button
         setLoggingOut(false);
         return;
       }
@@ -33,14 +32,18 @@ export default function HeaderNav() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
-      <Link href="/" className="text-sm font-bold text-white tracking-wide">
+    // CHANGE: Reduced padding on mobile (px-3) and added overflow handling
+    <div className="max-w-5xl mx-auto px-3 sm:px-4 py-3 flex items-center justify-between gap-3">
+      {/* CHANGE: Added shrink-0 to prevent logo from squishing */}
+      <Link href="/" className="text-sm font-bold text-white tracking-wide shrink-0">
         LOT TRACKER
       </Link>
 
       {!isAuthRoute && (
-        <div className="flex items-center gap-6">
-          <nav className="flex items-center gap-6 text-sm">
+        // CHANGE: Use flex-1 and min-w-0 to allow this container to shrink within the parent
+        <div className="flex items-center gap-3 sm:gap-6 flex-1 justify-end min-w-0">
+          {/* CHANGE: Added overflow-x-auto to allow links to scroll on small screens instead of breaking layout */}
+          <nav className="flex items-center gap-4 sm:gap-6 text-xs sm:text-sm overflow-x-auto whitespace-nowrap no-scrollbar mask-linear pr-1">
             <NavLink href="/dashboard" pathname={pathname}>
               Dashboard
             </NavLink>
@@ -55,13 +58,14 @@ export default function HeaderNav() {
             </NavLink>
           </nav>
 
+          {/* CHANGE: Added shrink-0 so logout button never collapses */}
           <button
             type="button"
             onClick={handleLogout}
             disabled={loggingOut}
-            className="text-xs px-3 py-1.5 rounded-md border border-zinc-700 text-zinc-400 hover:text-white hover:border-zinc-500 hover:bg-zinc-900 transition-all disabled:opacity-60"
+            className="shrink-0 text-xs px-3 py-1.5 rounded-md border border-zinc-700 text-zinc-400 hover:text-white hover:border-zinc-500 hover:bg-zinc-900 transition-all disabled:opacity-60"
           >
-            {loggingOut ? 'Logging out…' : 'Log out'}
+            {loggingOut ? '...' : 'Log out'}
           </button>
         </div>
       )}
@@ -81,7 +85,6 @@ function NavLink({
   const active =
     pathname === href || (pathname && pathname.startsWith(href + '/'));
   
-  // CHANGE: Dark mode friendly colors
   const base = 'transition-colors duration-200';
   const activeClass = 'text-white font-medium';
   const inactiveClass = 'text-zinc-400 hover:text-zinc-200';
