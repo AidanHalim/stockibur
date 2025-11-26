@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatNumber } from '@/lib/format';
 
@@ -17,6 +17,82 @@ export default function BuyTradeForm() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  // State for autocomplete
+  const [historyTickers, setHistoryTickers] = useState<string[]>([]);
+  const [filteredTickers, setFilteredTickers] = useState<string[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  // Set default date to today (local time) on mount
+  useEffect(() => {
+    const now = new Date();
+    // Create a date object adjusted to local timezone so toISOString() returns local YYYY-MM-DD
+    const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+    setDate(localDate.toISOString().split('T')[0]);
+  }, []);
+
+  // Load historical tickers on mount
+  useEffect(() => {
+    async function loadHistory() {
+      try {
+        const res = await fetch('/api/trades');
+        if (res.ok) {
+          const trades = await res.json();
+          if (Array.isArray(trades)) {
+            const unique = Array.from(new Set(trades.map((t: any) => t.ticker))).sort() as string[];
+            setHistoryTickers(unique);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load ticker history', err);
+      }
+    }
+    loadHistory();
+  }, []);
+
+  // Filter suggestions when ticker input changes
+  useEffect(() => {
+    if (!ticker) {
+      setFilteredTickers(historyTickers);
+    } else {
+      const upper = ticker.toUpperCase();
+      setFilteredTickers(historyTickers.filter((t) => t.includes(upper)));
+    }
+  }, [ticker, historyTickers]);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
+        setShowSuggestions(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Fetch current price for a ticker and update the price field
+  async function fetchAndSetPrice(selectedTicker: string) {
+    try {
+      const res = await fetch(`/api/positions/current-prices?ticker=${encodeURIComponent(selectedTicker)}`);
+      if (res.ok) {
+        const data = await res.json();
+        const currentPrice = data.tickerPrice?.price ?? data.price;
+        if (currentPrice !== undefined && currentPrice !== null) {
+          setPrice(String(currentPrice));
+        }
+      }
+    } catch (err) {
+      console.error('Failed to fetch current price', err);
+    }
+  }
+
+  function handleSelectTicker(selectedTicker: string) {
+    setTicker(selectedTicker);
+    setShowSuggestions(false);
+    fetchAndSetPrice(selectedTicker);
+  }
 
   // Derived values for summary
   const qtyNum = Number(quantity) || 0;
@@ -67,9 +143,14 @@ export default function BuyTradeForm() {
       setTicker('');
       setQuantity('');
       setPrice('');
-      setDate('');
+      // Reset date to today again instead of clearing it
+      const now = new Date();
+      const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+      setDate(localDate.toISOString().split('T')[0]);
+      
       setFees('');
       setNotes('');
+      setHistoryTickers(prev => Array.from(new Set([...prev, upperTicker])).sort());
 
       router.refresh();
     } catch (err: any) {
@@ -93,14 +174,33 @@ export default function BuyTradeForm() {
       )}
 
       <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-1">
+        <div className="space-y-1 relative" ref={wrapperRef}>
           <label className="block text-xs font-medium text-gray-400">Ticker</label>
           <input
             type="text"
             value={ticker}
-            onChange={(e) => setTicker(e.target.value.toUpperCase())}
+            onFocus={() => setShowSuggestions(true)}
+            onChange={(e) => {
+              setTicker(e.target.value.toUpperCase());
+              setShowSuggestions(true);
+            }}
             className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
+            placeholder="AAPL"
+            autoComplete="off"
           />
+          {showSuggestions && filteredTickers.length > 0 && (
+            <ul className="absolute z-10 w-full mt-1 bg-zinc-900 border border-zinc-700 rounded shadow-lg max-h-48 overflow-auto">
+              {filteredTickers.map((t) => (
+                <li
+                  key={t}
+                  className="px-3 py-2 text-sm text-gray-300 hover:bg-zinc-800 hover:text-white cursor-pointer font-mono"
+                  onClick={() => handleSelectTicker(t)}
+                >
+                  {t}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <div className="space-y-1">
@@ -160,11 +260,11 @@ export default function BuyTradeForm() {
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
+            placeholder="e.g. swing trade"
           />
         </div>
       </div>
 
-      {/* Summary Block */}
       <div className="bg-zinc-800/50 border border-zinc-700 rounded p-3 text-sm space-y-1">
         <div className="flex justify-between text-gray-400">
           <span>Total Value:</span>

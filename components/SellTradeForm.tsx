@@ -54,6 +54,13 @@ export default function SellTradeForm() {
   const [success, setSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // Set default date to today (local time) on mount
+  useEffect(() => {
+    const now = new Date();
+    const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+    setDate(localDate.toISOString().split('T')[0]);
+  }, []);
+
   // Derived values
   const sellPriceNum = Number(price) || 0;
   const sellQtyNum = Number(quantity) || 0;
@@ -76,6 +83,22 @@ export default function SellTradeForm() {
   let totalRoi = 0;
   if (totalCostBasis > 0) {
     totalRoi = (totalProjectedPnL / totalCostBasis) * 100;
+  }
+
+  // Fetch current price for a ticker and update the price field
+  async function fetchAndSetPrice(ticker: string) {
+    try {
+      const res = await fetch(`/api/positions/current-prices?ticker=${encodeURIComponent(ticker)}`);
+      if (res.ok) {
+        const data = await res.json();
+        const currentPrice = data.tickerPrice?.price ?? data.price;
+        if (currentPrice !== undefined && currentPrice !== null) {
+          setPrice(String(currentPrice));
+        }
+      }
+    } catch (err) {
+      console.error('Failed to fetch current price', err);
+    }
   }
 
   // load open tickers once
@@ -288,7 +311,10 @@ export default function SellTradeForm() {
       setSelectedTicker('');
       setQuantity('');
       setPrice('');
-      setDate('');
+      // Reset date to today
+      const now = new Date();
+      const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+      setDate(localDate.toISOString().split('T')[0]);
       setFees('');
       setNotes('');
       setOpenLots(null);
@@ -323,7 +349,11 @@ export default function SellTradeForm() {
           <label className="block text-xs font-medium text-gray-400">Ticker</label>
           <select
             value={selectedTicker}
-            onChange={(e) => setSelectedTicker(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setSelectedTicker(val);
+              if (val) fetchAndSetPrice(val);
+            }}
             className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-zinc-900 text-white focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500"
             disabled={loadingTickers}
           >
@@ -398,6 +428,7 @@ export default function SellTradeForm() {
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500"
+            placeholder="e.g. partial exit"
           />
         </div>
       </div>

@@ -121,7 +121,8 @@ export default function HistoryTable({ trades }: Props) {
                   {trade.notes || '—'}
                 </td>
                 <td className="py-3 px-4 text-right">
-                  <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                  {/* Removed 'opacity-0 group-hover:opacity-100' classes */}
+                  <div className="flex justify-end gap-2">
                     <button
                       onClick={() => setEditingTrade(trade)}
                       className="text-xs text-blue-400 hover:text-blue-300"
