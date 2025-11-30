@@ -1,77 +1,80 @@
-// app/api/export/trades/route.ts
-import { prisma } from '@/lib/db';
 import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/db';
 import { getCurrentUserId } from '@/lib/auth';
 
+// GET /api/trades -> list trades (optionally filter by ticker)
 export async function GET(req: Request) {
   try {
     const userId = await getCurrentUserId();
     if (!userId) {
-      return NextResponse.json(
-        { ok: false, error: 'Unauthorized' },
-        { status: 401 },
-      );
+      return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
     }
 
     const url = new URL(req.url);
-    const format = (url.searchParams.get('format') ?? 'csv').toLowerCase();
+    const ticker = url.searchParams.get('ticker') ?? undefined;
 
     const trades = await prisma.trade.findMany({
-      where: { userId },
-      orderBy: { datetime: 'asc' },
-    });
-
-    if (format === 'json') {
-      return NextResponse.json({ ok: true, trades });
-    }
-
-    // Default: CSV
-    const header = [
-      'id',
-      'datetime',
-      'ticker',
-      'side',
-      'quantity',
-      'price',
-      'fees',
-      'notes',
-    ];
-
-    const rows = trades.map((t) => [
-      t.id,
-      t.datetime.toISOString(),
-      t.ticker,
-      t.side,
-      t.quantity,
-      t.price,
-      t.fees ?? '',
-      (t.notes ?? '').replace(/"/g, '""'),
-    ]);
-
-    const csvLines = [
-      header.join(','),
-      ...rows.map((r) =>
-        r
-          .map((v) =>
-            typeof v === 'string' && v.includes(',')
-              ? `"${v}"`
-              : String(v),
-          )
-          .join(','),
-      ),
-    ];
-
-    const csv = csvLines.join('\n');
-
-    return new Response(csv, {
-      status: 200,
-      headers: {
-        'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': 'attachment; filename="trades.csv"',
+      where: {
+        userId,
+        ...(ticker && { ticker: ticker.toUpperCase() }),
+      },
+      orderBy: {
+        datetime: 'desc',
       },
     });
+
+    return NextResponse.json(trades);
   } catch (error: any) {
-    console.error('GET /api/export/trades error:', error);
+    console.error('GET /api/trades error:', error);
+    return NextResponse.json(
+      { ok: false, error: error.message ?? 'Unknown error' },
+      { status: 500 },
+    );
+  }
+}
+
+// POST /api/trades -> create a BUY or simple SELL trade
+export async function POST(req: Request) {
+  try {
+    const userId = await getCurrentUserId();
+    if (!userId) {
+      return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const { ticker, side, quantity, price, date, fees, notes, broker } = body;
+
+    if (!ticker || !side || quantity == null || price == null || !date) {
+      return NextResponse.json(
+        { ok: false, error: 'ticker, side, quantity, price, date are required' },
+        { status: 400 },
+      );
+    }
+
+    if (side !== 'BUY' && side !== 'SELL') {
+      return NextResponse.json(
+        { ok: false, error: "side must be 'BUY' or 'SELL'" },
+        { status: 400 },
+      );
+    }
+
+    const trade = await prisma.trade.create({
+      data: {
+        userId,
+        ticker: String(ticker).toUpperCase(),
+        side,
+        quantity: Number(quantity),
+        price: Number(price),
+        datetime: new Date(date), // Expects YYYY-MM-DD string
+        fees: fees != null ? Number(fees) : null,
+        notes: notes ? String(notes) : null,
+        broker: broker ? String(broker) : null,
+      },
+    });
+
+    return NextResponse.json({ ok: true, trade }, { status: 201 });
+  } catch (error: any) {
+    console.error('POST /api/trades error:', error);
     return NextResponse.json(
       { ok: false, error: error.message ?? 'Unknown error' },
       { status: 500 },

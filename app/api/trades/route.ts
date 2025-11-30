@@ -1,4 +1,3 @@
-// app/api/trades/route.ts
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getCurrentUserId } from '@/lib/auth';
@@ -8,10 +7,7 @@ export async function GET(req: Request) {
   try {
     const userId = await getCurrentUserId();
     if (!userId) {
-      return NextResponse.json(
-        { ok: false, error: 'Unauthorized' },
-        { status: 401 },
-      );
+      return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
     }
 
     const url = new URL(req.url);
@@ -42,15 +38,13 @@ export async function POST(req: Request) {
   try {
     const userId = await getCurrentUserId();
     if (!userId) {
-      return NextResponse.json(
-        { ok: false, error: 'Unauthorized' },
-        { status: 401 },
-      );
+      return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
     }
 
     const body = await req.json();
-    const { ticker, side, quantity, price, date, fees, notes } = body;
+    const { ticker, side, quantity, price, date, fees, notes, broker } = body;
 
+    // Basic validation
     if (!ticker || !side || quantity == null || price == null || !date) {
       return NextResponse.json(
         { ok: false, error: 'ticker, side, quantity, price, date are required' },
@@ -72,9 +66,10 @@ export async function POST(req: Request) {
         side,
         quantity: Number(quantity),
         price: Number(price),
-        datetime: new Date(date), 
-        ...(fees != null && { fees: Number(fees) }),
-        ...(notes && { notes: String(notes) }),
+        datetime: new Date(date), // expect YYYY-MM-DD string
+        fees: fees != null ? Number(fees) : null,
+        notes: notes ? String(notes) : null,
+        broker: broker ? String(broker) : null,
       },
     });
 

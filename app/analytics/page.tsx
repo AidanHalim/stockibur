@@ -4,16 +4,16 @@ import { formatNumber } from '@/lib/format';
 import { getCurrentUserId } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 
-// Updated type to include ID
 type RealizedTradeForClient = {
-  sellTradeId: string; // Added for editing
+  sellTradeId: string;
   ticker: string;
   quantity: number;
   buyPrice: number;
   sellPrice: number;
-  buyDatetime: string;  // ISO
-  sellDatetime: string; // ISO
+  buyDatetime: string; 
+  sellDatetime: string;
   pnl: number;
+  broker?: string; // NEW field
 };
 
 export const dynamic = 'force-dynamic';
@@ -44,7 +44,7 @@ export default async function AnalyticsPage() {
       const pnl = (sellPrice - buyPrice) * qty;
 
       return {
-        sellTradeId: sell.id as string, // Pass the ID
+        sellTradeId: sell.id as string,
         ticker: buy.ticker as string,
         quantity: qty,
         buyPrice,
@@ -52,6 +52,7 @@ export default async function AnalyticsPage() {
         buyDatetime: (buy.datetime as Date).toISOString(),
         sellDatetime: (sell.datetime as Date).toISOString(),
         pnl,
+        broker: buy.broker as string | undefined, // Pass broker
       };
     },
   );

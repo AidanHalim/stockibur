@@ -17,6 +17,7 @@ type Lot = {
   originalQuantity: number;
   matchedQuantity: number;
   remainingQuantity: number;
+  broker?: string; // NEW field
 };
 
 type OpenTickersResponse = {
@@ -54,7 +55,6 @@ export default function SellTradeForm() {
   const [success, setSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Set default date to today (local time) on mount
   useEffect(() => {
     const now = new Date();
     const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
@@ -66,7 +66,6 @@ export default function SellTradeForm() {
   const sellQtyNum = Number(quantity) || 0;
   const totalSaleValue = sellPriceNum * sellQtyNum;
   
-  // Calculate total realized PnL and ROI based on current allocations
   let totalProjectedPnL = 0;
   let totalCostBasis = 0;
 
@@ -85,7 +84,6 @@ export default function SellTradeForm() {
     totalRoi = (totalProjectedPnL / totalCostBasis) * 100;
   }
 
-  // Fetch current price for a ticker and update the price field
   async function fetchAndSetPrice(ticker: string) {
     try {
       const res = await fetch(`/api/positions/current-prices?ticker=${encodeURIComponent(ticker)}`);
@@ -101,7 +99,6 @@ export default function SellTradeForm() {
     }
   }
 
-  // load open tickers once
   useEffect(() => {
     async function load() {
       setLoadingTickers(true);
@@ -122,7 +119,6 @@ export default function SellTradeForm() {
     load();
   }, []);
 
-  // when ticker changes, load its open lots
   useEffect(() => {
     async function loadLots() {
       setOpenLots(null);
@@ -156,7 +152,6 @@ export default function SellTradeForm() {
     loadLots();
   }, [selectedTicker]);
 
-  // revalidate allocations when quantity, lots, or allocations change
   useEffect(() => {
     validateAllocations();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -257,7 +252,6 @@ export default function SellTradeForm() {
     try {
       setSubmitting(true);
 
-      // 1) create SELL trade
       const tradeRes = await fetch('/api/trades', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -278,7 +272,6 @@ export default function SellTradeForm() {
 
       const sellTradeId = tradeData.trade.id as string;
 
-      // 2) build allocations
       const allocs = openLots
         .map((lot) => {
           const val = allocations[lot.buyTradeId];
@@ -293,7 +286,6 @@ export default function SellTradeForm() {
         throw new Error('No valid allocations provided.');
       }
 
-      // 3) send allocations
       const allocRes = await fetch('/api/lot-matches', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -311,7 +303,6 @@ export default function SellTradeForm() {
       setSelectedTicker('');
       setQuantity('');
       setPrice('');
-      // Reset date to today
       const now = new Date();
       const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
       setDate(localDate.toISOString().split('T')[0]);
@@ -322,7 +313,6 @@ export default function SellTradeForm() {
       setAllocations({});
       setAllocationError(null);
 
-      // refresh open tickers + tables
       router.refresh();
     } catch (err: any) {
       setError(err.message || 'Something went wrong.');
@@ -455,6 +445,7 @@ export default function SellTradeForm() {
               <thead>
                 <tr className="border-b border-zinc-700 bg-zinc-800 text-gray-300">
                   <th className="text-left py-2 px-3 font-medium">Buy Date</th>
+                  <th className="text-left py-2 px-3 font-medium">Broker</th> 
                   <th className="text-right py-2 px-3 font-medium">Buy Price</th>
                   <th className="text-right py-2 px-3 font-medium">Remaining</th>
                   <th className="text-right py-2 px-3 font-medium">Sell Qty</th>
@@ -478,6 +469,9 @@ export default function SellTradeForm() {
                     <tr key={lot.buyTradeId} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 transition-colors">
                       <td className="py-2 px-3 text-gray-300">
                         {new Date(lot.buyDatetime).toLocaleDateString(undefined, { timeZone: 'UTC' })}
+                      </td>
+                      <td className="py-2 px-3 text-gray-400 italic">
+                        {lot.broker || '—'}
                       </td>
                       <td className="py-2 px-3 text-right text-gray-300">{lot.buyPrice}</td>
                       <td className="py-2 px-3 text-right text-gray-300">

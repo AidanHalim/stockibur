@@ -27,6 +27,7 @@ model Trade {
   datetime  DateTime @db.Date
   fees      Float?
   notes     String?
+  broker    String?
 
   buyMatches  LotMatch[] @relation("BuyMatches")
   sellMatches LotMatch[] @relation("SellMatches")

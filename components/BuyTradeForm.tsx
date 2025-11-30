@@ -13,26 +13,32 @@ export default function BuyTradeForm() {
   const [date, setDate] = useState('');
   const [fees, setFees] = useState('');
   const [notes, setNotes] = useState('');
+  const [broker, setBroker] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  // State for autocomplete
+  // State for Ticker autocomplete
   const [historyTickers, setHistoryTickers] = useState<string[]>([]);
   const [filteredTickers, setFilteredTickers] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
+  // State for Broker autocomplete
+  const [historyBrokers, setHistoryBrokers] = useState<string[]>([]);
+  const [filteredBrokers, setFilteredBrokers] = useState<string[]>([]);
+  const [showBrokerSuggestions, setShowBrokerSuggestions] = useState(false);
+  const brokerWrapperRef = useRef<HTMLDivElement>(null);
+
   // Set default date to today (local time) on mount
   useEffect(() => {
     const now = new Date();
-    // Create a date object adjusted to local timezone so toISOString() returns local YYYY-MM-DD
     const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
     setDate(localDate.toISOString().split('T')[0]);
   }, []);
 
-  // Load historical tickers on mount
+  // Load historical data (Tickers & Brokers) on mount
   useEffect(() => {
     async function loadHistory() {
       try {
@@ -40,18 +46,25 @@ export default function BuyTradeForm() {
         if (res.ok) {
           const trades = await res.json();
           if (Array.isArray(trades)) {
-            const unique = Array.from(new Set(trades.map((t: any) => t.ticker))).sort() as string[];
-            setHistoryTickers(unique);
+            // Extract unique tickers
+            const uniqueTickers = Array.from(new Set(trades.map((t: any) => t.ticker))).sort() as string[];
+            setHistoryTickers(uniqueTickers);
+
+            // Extract unique brokers (filter out null/empty)
+            const uniqueBrokers = Array.from(
+              new Set(trades.map((t: any) => t.broker).filter((b) => b && typeof b === 'string'))
+            ).sort() as string[];
+            setHistoryBrokers(uniqueBrokers);
           }
         }
       } catch (err) {
-        console.error('Failed to load ticker history', err);
+        console.error('Failed to load history', err);
       }
     }
     loadHistory();
   }, []);
 
-  // Filter suggestions when ticker input changes
+  // Filter Ticker suggestions
   useEffect(() => {
     if (!ticker) {
       setFilteredTickers(historyTickers);
@@ -61,11 +74,24 @@ export default function BuyTradeForm() {
     }
   }, [ticker, historyTickers]);
 
-  // Close dropdown when clicking outside
+  // Filter Broker suggestions
+  useEffect(() => {
+    if (!broker) {
+      setFilteredBrokers(historyBrokers);
+    } else {
+      const upper = broker.toUpperCase();
+      setFilteredBrokers(historyBrokers.filter((b) => b.toUpperCase().includes(upper)));
+    }
+  }, [broker, historyBrokers]);
+
+  // Close dropdowns when clicking outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
         setShowSuggestions(false);
+      }
+      if (brokerWrapperRef.current && !brokerWrapperRef.current.contains(event.target as Node)) {
+        setShowBrokerSuggestions(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -92,6 +118,11 @@ export default function BuyTradeForm() {
     setTicker(selectedTicker);
     setShowSuggestions(false);
     fetchAndSetPrice(selectedTicker);
+  }
+
+  function handleSelectBroker(selectedBroker: string) {
+    setBroker(selectedBroker);
+    setShowBrokerSuggestions(false);
   }
 
   // Derived values for summary
@@ -131,6 +162,7 @@ export default function BuyTradeForm() {
           date: date,
           fees: feesNum,
           notes: notes || undefined,
+          broker: broker || undefined,
         }),
       });
 
@@ -143,14 +175,20 @@ export default function BuyTradeForm() {
       setTicker('');
       setQuantity('');
       setPrice('');
-      // Reset date to today again instead of clearing it
+      
       const now = new Date();
       const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
       setDate(localDate.toISOString().split('T')[0]);
       
       setFees('');
       setNotes('');
+      setBroker(''); // Reset broker
+      
+      // Update history lists immediately
       setHistoryTickers(prev => Array.from(new Set([...prev, upperTicker])).sort());
+      if (broker) {
+        setHistoryBrokers(prev => Array.from(new Set([...prev, broker])).sort());
+      }
 
       router.refresh();
     } catch (err: any) {
@@ -174,6 +212,7 @@ export default function BuyTradeForm() {
       )}
 
       <div className="grid grid-cols-2 gap-4">
+        {/* Ticker Input with Autocomplete */}
         <div className="space-y-1 relative" ref={wrapperRef}>
           <label className="block text-xs font-medium text-gray-400">Ticker</label>
           <input
@@ -241,6 +280,36 @@ export default function BuyTradeForm() {
       </div>
 
       <div className="grid grid-cols-2 gap-4">
+        {/* Broker Input with Autocomplete */}
+        <div className="space-y-1 relative" ref={brokerWrapperRef}>
+          <label className="block text-xs font-medium text-gray-400">Broker (optional)</label>
+          <input
+            type="text"
+            value={broker}
+            onFocus={() => setShowBrokerSuggestions(true)}
+            onChange={(e) => {
+              setBroker(e.target.value);
+              setShowBrokerSuggestions(true);
+            }}
+            className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
+            placeholder="e.g. Robinhood"
+            autoComplete="off"
+          />
+          {showBrokerSuggestions && filteredBrokers.length > 0 && (
+            <ul className="absolute z-10 w-full mt-1 bg-zinc-900 border border-zinc-700 rounded shadow-lg max-h-48 overflow-auto">
+              {filteredBrokers.map((b) => (
+                <li
+                  key={b}
+                  className="px-3 py-2 text-sm text-gray-300 hover:bg-zinc-800 hover:text-white cursor-pointer"
+                  onClick={() => handleSelectBroker(b)}
+                >
+                  {b}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
         <div className="space-y-1">
           <label className="block text-xs font-medium text-gray-400">Fees (optional)</label>
           <input
@@ -252,19 +321,20 @@ export default function BuyTradeForm() {
             className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
           />
         </div>
-
-        <div className="space-y-1">
-          <label className="block text-xs font-medium text-gray-400">Notes (optional)</label>
-          <input
-            type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
-            placeholder="e.g. swing trade"
-          />
-        </div>
       </div>
 
+      <div className="space-y-1">
+        <label className="block text-xs font-medium text-gray-400">Notes (optional)</label>
+        <input
+          type="text"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
+          placeholder="e.g. swing trade"
+        />
+      </div>
+
+      {/* Summary Block */}
       <div className="bg-zinc-800/50 border border-zinc-700 rounded p-3 text-sm space-y-1">
         <div className="flex justify-between text-gray-400">
           <span>Total Value:</span>

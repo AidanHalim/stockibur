@@ -5,9 +5,8 @@ import { useRouter } from 'next/navigation';
 import { formatNumber, formatQuantity } from '@/lib/format';
 import EditTradeModal from './EditTradeModal';
 
-// Defined to match what is passed from the page
 export type RealizedRow = {
-  sellTradeId: string; // Needed for editing
+  sellTradeId: string;
   ticker: string;
   quantity: number;
   buyPrice: number;
@@ -15,13 +14,13 @@ export type RealizedRow = {
   buyDatetime: Date;
   sellDatetime: Date;
   pnl: number;
+  broker?: string;
 };
 
 type Props = {
   rows: RealizedRow[];
 };
 
-// Partial Trade type needed for the EditModal state
 type Trade = {
   id: string;
   ticker: string;
@@ -31,6 +30,7 @@ type Trade = {
   datetime: Date; 
   fees: number | null;
   notes: string | null;
+  broker: string | null;
 };
 
 export default function RealizedTable({ rows }: Props) {
@@ -42,7 +42,6 @@ export default function RealizedTable({ rows }: Props) {
       const res = await fetch(`/api/trades/${tradeId}`);
       const data = await res.json();
       if (data.ok) {
-        // API returns ISO string for date, but Modal expects Date object
         const trade = {
           ...data.trade,
           datetime: new Date(data.trade.datetime),
@@ -71,6 +70,8 @@ export default function RealizedTable({ rows }: Props) {
               <tr className="border-b border-zinc-700 bg-zinc-900 text-zinc-300">
                 <th className="text-left py-2 px-3 font-medium">Ticker</th>
                 <th className="text-left py-2 px-3 font-medium">Buy Date</th>
+                {/* Removed comment to fix hydration error */}
+                <th className="text-left py-2 px-3 font-medium">Broker</th> 
                 <th className="text-right py-2 px-3 font-medium">Buy Price</th>
                 <th className="text-left py-2 px-3 font-medium">Sell Date</th>
                 <th className="text-right py-2 px-3 font-medium">Sell Price</th>
@@ -89,6 +90,9 @@ export default function RealizedTable({ rows }: Props) {
                   <td className="py-2 px-3 font-mono text-zinc-300">{r.ticker}</td>
                   <td className="py-2 px-3 text-zinc-400">
                     {r.buyDatetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}
+                  </td>
+                  <td className="py-2 px-3 text-zinc-400 italic">
+                    {r.broker || '—'}
                   </td>
                   <td className="py-2 px-3 text-right text-zinc-400">
                     {formatNumber(r.buyPrice, 2)}
@@ -137,9 +141,9 @@ export default function RealizedTable({ rows }: Props) {
           trade={editingTrade}
           onClose={() => {
             setEditingTrade(null);
-            router.refresh(); // Refresh to show updates in table
+            router.refresh(); 
           }}
-          onSwitch={handleEdit} // Allow switching context inside modal
+          onSwitch={handleEdit} 
         />
       )}
     </>

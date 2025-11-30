@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { formatNumber, formatQuantity } from '@/lib/format';
 import EditTradeModal from './EditTradeModal';
 
-// We need to define the type matching the DB return
 type Trade = {
   id: string;
   ticker: string;
@@ -15,6 +14,7 @@ type Trade = {
   datetime: Date; 
   fees: number | null;
   notes: string | null;
+  broker: string | null; 
 };
 
 type Props = {
@@ -25,11 +25,8 @@ export default function HistoryTable({ trades }: Props) {
   const router = useRouter();
   const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
   
-  // State for custom delete modal
   const [tradeToDelete, setTradeToDelete] = useState<Trade | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  
-  // State for error modal
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   async function confirmDelete() {
@@ -49,9 +46,8 @@ export default function HistoryTable({ trades }: Props) {
       }
 
       router.refresh();
-      setTradeToDelete(null); // Close confirmation modal on success
+      setTradeToDelete(null);
     } catch (err: any) {
-      // Close the confirmation modal and show the error modal
       setTradeToDelete(null);
       setDeleteError(err.message);
     } finally {
@@ -59,7 +55,6 @@ export default function HistoryTable({ trades }: Props) {
     }
   }
 
-  // Function to handle switching from one trade to another in the modal
   function handleSwitch(targetId: string) {
     const target = trades.find(t => t.id === targetId);
     if (target) {
@@ -78,6 +73,7 @@ export default function HistoryTable({ trades }: Props) {
               <th className="text-left py-3 px-4 font-medium">Date</th>
               <th className="text-left py-3 px-4 font-medium">Ticker</th>
               <th className="text-center py-3 px-4 font-medium">Side</th>
+              <th className="text-left py-3 px-4 font-medium">Broker</th> 
               <th className="text-right py-3 px-4 font-medium">Quantity</th>
               <th className="text-right py-3 px-4 font-medium">Price</th>
               <th className="text-right py-3 px-4 font-medium">Fees</th>
@@ -108,6 +104,9 @@ export default function HistoryTable({ trades }: Props) {
                     {trade.side}
                   </span>
                 </td>
+                <td className="py-3 px-4 text-zinc-400 italic">
+                  {trade.broker || '—'}
+                </td>
                 <td className="py-3 px-4 text-right text-zinc-300">
                   {formatQuantity(trade.quantity)}
                 </td>
@@ -121,7 +120,6 @@ export default function HistoryTable({ trades }: Props) {
                   {trade.notes || '—'}
                 </td>
                 <td className="py-3 px-4 text-right">
-                  {/* Removed 'opacity-0 group-hover:opacity-100' classes */}
                   <div className="flex justify-end gap-2">
                     <button
                       onClick={() => setEditingTrade(trade)}
@@ -142,7 +140,7 @@ export default function HistoryTable({ trades }: Props) {
             ))}
             {trades.length === 0 && (
               <tr>
-                <td colSpan={8} className="py-8 text-center text-zinc-500">
+                <td colSpan={9} className="py-8 text-center text-zinc-500">
                   No trades recorded yet.
                 </td>
               </tr>

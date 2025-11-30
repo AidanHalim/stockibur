@@ -49,12 +49,13 @@ export default async function DashboardPage() {
 
     return [
       {
-        id: buy.id as string, // PASSING ID for edit support
+        id: buy.id as string,
         ticker: buy.ticker as string,
         buyDatetime: buy.datetime as Date,
         buyPrice: buy.price as number,
         originalQuantity: buy.quantity as number,
         remainingQuantity: remainingQty,
+        broker: buy.broker as string | undefined, // Pass broker
       },
     ];
   });
@@ -90,6 +91,7 @@ export default async function DashboardPage() {
       buyPrice: lot.buyPrice,
       originalQuantity: lot.originalQuantity,
       remainingQuantity: lot.remainingQuantity,
+      broker: lot.broker, // Pass broker
     });
   }
 
@@ -112,7 +114,6 @@ export default async function DashboardPage() {
     const tickers = inventorySummaries.map((s) => s.ticker);
 
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const tickerPrices = await (prisma as any).tickerPrice.findMany({
         where: {
           userId,
@@ -154,7 +155,7 @@ export default async function DashboardPage() {
     const pnl = (sellPrice - buyPrice) * qty;
 
     return {
-      sellTradeId: sell.id as string, // PASSING ID for edit support
+      sellTradeId: sell.id as string,
       ticker: buy.ticker as string,
       quantity: qty,
       buyPrice,
@@ -162,6 +163,7 @@ export default async function DashboardPage() {
       buyDatetime: buy.datetime as Date,
       sellDatetime: sell.datetime as Date,
       pnl,
+      broker: buy.broker as string | undefined, // Pass broker from BUY trade
     };
   });
 
@@ -177,12 +179,10 @@ export default async function DashboardPage() {
         <h1 className="text-2xl font-semibold text-white">Dashboard</h1>
       </div>
 
-      {/* Add Trade panel (Buy vs Sell forms) */}
       <section className="flex justify-center my-4">
         <AddTradePanel />
       </section>
 
-      {/* Inventory / Unrealized */}
       <section>
         <div className="flex items-center justify-between mb-2">
           <h2 className="text-lg font-medium text-white">Inventory (Unrealized)</h2>
@@ -190,7 +190,6 @@ export default async function DashboardPage() {
         <InventoryTable summaries={inventorySummaries} />
       </section>
 
-      {/* Realized PnL */}
       <section>
         <div className="flex items-center justify-between mb-2">
           <h2 className="text-lg font-medium text-white">Realized (Closed Lots)</h2>
@@ -209,7 +208,6 @@ export default async function DashboardPage() {
             </span>
           </div>
         </div>
-        {/* Using the new client component to enable edit clicks */}
         <RealizedTable rows={realizedRows} />
       </section>
     </div>
