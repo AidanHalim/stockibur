@@ -46,39 +46,37 @@ type Trade = {
   broker: string | null;
 };
 
-// Types for Sorting
-type SortKey = 'ticker' | 'pnl';
 type SortDir = 'asc' | 'desc';
-
+type SortKey = 'ticker' | 'pnl' | 'invested' | 'marketValue';
 type LotSortKey = 'buyDatetime' | 'broker' | 'buyPrice' | 'originalQuantity' | 'remainingQuantity';
+
+type SortState<T> = { key: T; dir: SortDir }[];
 
 export default function InventoryTable({ summaries }: Props) {
   const router = useRouter();
   const [selected, setSelected] = useState<InventorySummary | null>(null);
   const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
 
-  // Sorting State for Main Table
-  const [sortKey, setSortKey] = useState<SortKey>('ticker');
-  const [sortDir, setSortDir] = useState<SortDir>('asc');
+  const [sortHistory, setSortHistory] = useState<SortState<SortKey>>([
+    { key: 'ticker', dir: 'asc' }
+  ]);
 
-  // Sorting State for Lot Details
-  const [lotSortKey, setLotSortKey] = useState<LotSortKey>('buyDatetime');
-  const [lotSortDir, setLotSortDir] = useState<SortDir>('desc');
+  const [lotSortHistory, setLotSortHistory] = useState<SortState<LotSortKey>>([
+    { key: 'buyDatetime', dir: 'desc' }
+  ]);
 
-  const [priceState, setPriceState] = useState<Record<string, RowPriceState>>(
-    () => {
-      const initial: Record<string, RowPriceState> = {};
-      for (const s of summaries) {
-        initial[s.ticker] = {
-          value: s.initialCurrentPrice != null ? String(s.initialCurrentPrice) : '',
-          updatedAt: s.initialUpdatedAt ?? null,
-          saving: false,
-          error: null,
-        };
-      }
-      return initial;
-    },
-  );
+  const [priceState, setPriceState] = useState<Record<string, RowPriceState>>(() => {
+    const initial: Record<string, RowPriceState> = {};
+    for (const s of summaries) {
+      initial[s.ticker] = {
+        value: s.initialCurrentPrice != null ? String(s.initialCurrentPrice) : '',
+        updatedAt: s.initialUpdatedAt ?? null,
+        saving: false,
+        error: null,
+      };
+    }
+    return initial;
+  });
 
   useEffect(() => {
     setPriceState((prev) => {
@@ -103,83 +101,107 @@ export default function InventoryTable({ summaries }: Props) {
 
   const hasData = summaries && summaries.length > 0;
 
-  // Helper to calculate PnL value for sorting
-  const getUnrealizedPnLValue = (summary: InventorySummary) => {
-    const ps = priceState[summary.ticker];
-    if (!ps || !ps.value) return -Infinity; // Treat missing price as lowest
-    const curr = Number(ps.value);
-    if (!Number.isFinite(curr) || summary.avgBuyPrice <= 0) return -Infinity;
-    return (curr - summary.avgBuyPrice) * summary.totalRemaining;
+  const handleSort = <T extends string>(
+    key: T, 
+    history: SortState<T>, 
+    setHistory: (val: SortState<T>) => void
+  ) => {
+    const currentPrimary = history[0];
+    if (currentPrimary && currentPrimary.key === key) {
+      if (currentPrimary.dir === 'asc') {
+        setHistory([{ ...currentPrimary, dir: 'desc' }, ...history.slice(1)]);
+      } else {
+        setHistory(history.filter(h => h.key !== key));
+      }
+    } else {
+      const newHistory = [{ key, dir: 'asc' as SortDir }, ...history.filter(h => h.key !== key)];
+      setHistory(newHistory.slice(0, 2));
+    }
   };
 
-  // Sort Logic for Main Table
+  const handleHeaderClick = (key: SortKey) => handleSort(key, sortHistory, setSortHistory);
+  const handleLotHeaderClick = (key: LotSortKey) => handleSort(key, lotSortHistory, setLotSortHistory);
+
+  // CHANGED: Always render space for the indicator to prevent layout shift
+  const renderSortIndicator = <T extends string>(history: SortState<T>, targetKey: T) => {
+    const index = history.findIndex(h => h.key === targetKey);
+    const isActive = index !== -1;
+    const direction = isActive ? history[index].dir : 'asc'; // default for spacer
+    
+    return (
+      <span className={`ml-1 inline-block w-4 text-center text-[10px] ${isActive ? (index === 0 ? 'text-zinc-200' : 'text-zinc-500') : 'invisible'}`}>
+        {direction === 'asc' ? '▲' : '▼'}
+        {index > 0 && <sup className="ml-0.5">{index + 1}</sup>}
+      </span>
+    );
+  };
+
+  const getValues = (summary: InventorySummary) => {
+    const ps = priceState[summary.ticker];
+    const currentPrice = (ps && ps.value) ? Number(ps.value) : 0;
+    const hasPrice = (ps && ps.value && Number.isFinite(currentPrice));
+    const invested = summary.totalRemaining * summary.avgBuyPrice;
+    const marketValue = hasPrice ? (summary.totalRemaining * currentPrice) : -Infinity;
+    const pnl = hasPrice ? (marketValue - invested) : -Infinity;
+    return { invested, marketValue, pnl };
+  };
+
   const sortedSummaries = useMemo(() => {
     const data = [...summaries];
     return data.sort((a, b) => {
-      if (sortKey === 'ticker') {
-        return sortDir === 'asc' 
-          ? a.ticker.localeCompare(b.ticker) 
-          : b.ticker.localeCompare(a.ticker);
-      } else { // 'pnl'
-        const valA = getUnrealizedPnLValue(a);
-        const valB = getUnrealizedPnLValue(b);
-        return sortDir === 'asc' ? valA - valB : valB - valA;
+      for (const { key, dir } of sortHistory) {
+        let valA, valB;
+        const valuesA = getValues(a);
+        const valuesB = getValues(b);
+
+        if (key === 'ticker') {
+          valA = a.ticker;
+          valB = b.ticker;
+          const cmp = valA.localeCompare(valB);
+          if (cmp !== 0) return dir === 'asc' ? cmp : -cmp;
+        } else if (key === 'invested') {
+          valA = valuesA.invested;
+          valB = valuesB.invested;
+          if (valA !== valB) return dir === 'asc' ? valA - valB : valB - valA;
+        } else if (key === 'marketValue') {
+          valA = valuesA.marketValue;
+          valB = valuesB.marketValue;
+          if (valA !== valB) return dir === 'asc' ? valA - valB : valB - valA;
+        } else { // 'pnl'
+          valA = valuesA.pnl;
+          valB = valuesB.pnl;
+          if (valA !== valB) return dir === 'asc' ? valA - valB : valB - valA;
+        }
       }
+      return 0;
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [summaries, sortKey, sortDir, priceState]); 
-  // Dependency on priceState ensures re-sort when user types new price
+  }, [summaries, sortHistory, priceState]); 
 
-  // Sort Logic for Lot Details
   const sortedLots = useMemo(() => {
     if (!selected) return [];
     const lots = [...selected.lots];
     return lots.sort((a, b) => {
-      let valA: any = a[lotSortKey];
-      let valB: any = b[lotSortKey];
+      for (const { key, dir } of lotSortHistory) {
+        let valA: any = a[key];
+        let valB: any = b[key];
+        let cmp = 0;
 
-      if (lotSortKey === 'broker') {
-        valA = valA || ''; // Handle undefined broker
-        valB = valB || '';
-        return lotSortDir === 'asc' 
-          ? valA.localeCompare(valB) 
-          : valB.localeCompare(valA);
-      }
-      
-      // Dates string comparison works for ISO, but safer to use timestamps
-      if (lotSortKey === 'buyDatetime') {
-        return lotSortDir === 'asc' 
-          ? new Date(valA).getTime() - new Date(valB).getTime() 
-          : new Date(valB).getTime() - new Date(valA).getTime();
-      }
+        if (key === 'broker') {
+          valA = valA || ''; 
+          valB = valB || '';
+          cmp = valA.localeCompare(valB);
+        } else if (key === 'buyDatetime') {
+          cmp = new Date(valA).getTime() - new Date(valB).getTime();
+        } else {
+          cmp = Number(valA) - Number(valB);
+        }
 
-      // Numbers
-      return lotSortDir === 'asc' ? valA - valB : valB - valA;
+        if (cmp !== 0) return dir === 'asc' ? cmp : -cmp;
+      }
+      return 0;
     });
-  }, [selected, lotSortKey, lotSortDir]);
-
-  const handleHeaderClick = (key: SortKey) => {
-    if (sortKey === key) {
-      setSortDir(sortDir === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortKey(key);
-      setSortDir('asc'); // Default to asc for new column
-    }
-  };
-
-  const handleLotHeaderClick = (key: LotSortKey) => {
-    if (lotSortKey === key) {
-      setLotSortDir(lotSortDir === 'asc' ? 'desc' : 'asc');
-    } else {
-      setLotSortKey(key);
-      setLotSortDir('asc');
-    }
-  };
-
-  const renderSortIndicator = (currentKey: string, targetKey: string, dir: SortDir) => {
-    if (currentKey !== targetKey) return null;
-    return <span className="ml-1 text-[10px] text-zinc-500">{dir === 'asc' ? '▲' : '▼'}</span>;
-  };
+  }, [selected, lotSortHistory]);
 
   function handlePriceChange(ticker: string, value: string) {
     setPriceState((prev) => ({
@@ -247,19 +269,30 @@ export default function InventoryTable({ summaries }: Props) {
     return `Last updated: ${d.toLocaleDateString(undefined, { timeZone: 'UTC' })}`; 
   }
 
-  function computePnl(row: InventorySummary) {
+  function computeRowValues(row: InventorySummary) {
     const ps = priceState[row.ticker];
-    if (!ps || !ps.value) return { text: '—', roiText: null, className: 'text-zinc-500' };
-    const curr = Number(ps.value);
-    if (!Number.isFinite(curr) || row.avgBuyPrice <= 0) return { text: '—', roiText: null, className: 'text-zinc-500' };
-    const pnl = (curr - row.avgBuyPrice) * row.totalRemaining;
-    const roi = ((curr - row.avgBuyPrice) / row.avgBuyPrice) * 100;
-    const text = formatNumber(pnl, 2);
-    const roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
-    let className = '';
-    if (pnl > 0) className = 'text-green-500 font-semibold';
-    else if (pnl < 0) className = 'text-red-500 font-semibold';
-    return { text, roiText, className };
+    const invested = row.totalRemaining * row.avgBuyPrice;
+    let marketValueText = '—';
+    let pnlText = '—';
+    let roiText: string | null = null;
+    let className = 'text-zinc-500';
+
+    if (ps && ps.value) {
+      const curr = Number(ps.value);
+      if (Number.isFinite(curr)) {
+        const marketVal = row.totalRemaining * curr;
+        marketValueText = formatNumber(marketVal, 2);
+        if (row.avgBuyPrice > 0) {
+          const pnl = marketVal - invested;
+          pnlText = formatNumber(pnl, 2);
+          const roi = ((curr - row.avgBuyPrice) / row.avgBuyPrice) * 100;
+          roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
+          if (pnl > 0) className = 'text-green-500 font-semibold';
+          else if (pnl < 0) className = 'text-red-500 font-semibold';
+        }
+      }
+    }
+    return { investedText: formatNumber(invested, 2), marketValueText, pnlText, roiText, className };
   }
 
   function computeLotPnl(lot: InventoryLotForClient, ticker: string) {
@@ -277,6 +310,33 @@ export default function InventoryTable({ summaries }: Props) {
     return { text, roiText, className };
   }
 
+  // Helper to render aligned header cells
+  const HeaderCell = ({ 
+    label, 
+    sortKey, 
+    align = 'right', 
+    onClick 
+  }: { 
+    label: string, 
+    sortKey: SortKey | LotSortKey, 
+    align?: 'left' | 'right',
+    onClick: () => void 
+  }) => (
+    <th 
+      className={`py-2 px-3 font-medium cursor-pointer hover:bg-zinc-800 select-none ${align === 'left' ? 'text-left' : 'text-right'}`}
+      onClick={onClick}
+    >
+      <div className={`flex items-center gap-1 ${align === 'left' ? 'justify-start' : 'justify-end'}`}>
+        {label}
+        {/* Pass appropriate history stack based on sort key type */}
+        {['ticker', 'pnl', 'invested', 'marketValue'].includes(sortKey as string) 
+          ? renderSortIndicator(sortHistory as SortState<string>, sortKey as string)
+          : renderSortIndicator(lotSortHistory as SortState<string>, sortKey as string)
+        }
+      </div>
+    </th>
+  );
+
   return (
     <>
       {!hasData ? (
@@ -288,27 +348,19 @@ export default function InventoryTable({ summaries }: Props) {
           <table className="min-w-full border-collapse">
             <thead>
               <tr className="border-b border-zinc-700 bg-zinc-900 text-zinc-300">
-                <th 
-                  className="text-left py-2 px-3 font-medium cursor-pointer hover:bg-zinc-800 select-none"
-                  onClick={() => handleHeaderClick('ticker')}
-                >
-                  Ticker {renderSortIndicator(sortKey, 'ticker', sortDir)}
-                </th>
+                <HeaderCell label="Ticker" sortKey="ticker" align="left" onClick={() => handleHeaderClick('ticker')} />
                 <th className="text-right py-2 px-3 font-medium">Total Remaining Qty</th>
                 <th className="text-right py-2 px-3 font-medium">Avg Buy Price</th>
+                <HeaderCell label="Invested" sortKey="invested" onClick={() => handleHeaderClick('invested')} />
                 <th className="text-right py-2 px-3 font-medium">Current Price</th>
-                <th 
-                  className="text-right py-2 px-3 font-medium cursor-pointer hover:bg-zinc-800 select-none"
-                  onClick={() => handleHeaderClick('pnl')}
-                >
-                  Unrealized PnL {renderSortIndicator(sortKey, 'pnl', sortDir)}
-                </th>
+                <HeaderCell label="Market Value" sortKey="marketValue" onClick={() => handleHeaderClick('marketValue')} />
+                <HeaderCell label="Unrealized PnL" sortKey="pnl" onClick={() => handleHeaderClick('pnl')} />
               </tr>
             </thead>
             <tbody>
               {sortedSummaries.map((row) => {
                 const ps = priceState[row.ticker];
-                const pnlInfo = computePnl(row);
+                const vals = computeRowValues(row);
                 return (
                   <tr key={row.ticker} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-900/50 transition-colors">
                     <td className="py-2 px-3 font-mono">
@@ -318,6 +370,7 @@ export default function InventoryTable({ summaries }: Props) {
                     </td>
                     <td className="py-2 px-3 text-right text-zinc-300">{formatQuantity(row.totalRemaining)}</td>
                     <td className="py-2 px-3 text-right text-zinc-300">{formatNumber(row.avgBuyPrice, 2)}</td>
+                    <td className="py-2 px-3 text-right text-zinc-300">{vals.investedText}</td>
                     <td className="py-2 px-3 text-right align-top">
                       <div className="flex flex-col items-end gap-1">
                         <div className="flex items-center gap-2">
@@ -330,10 +383,11 @@ export default function InventoryTable({ summaries }: Props) {
                         {ps?.error && <div className="text-[10px] text-red-500">{ps.error}</div>}
                       </div>
                     </td>
+                    <td className="py-2 px-3 text-right text-zinc-300">{vals.marketValueText}</td>
                     <td className="py-2 px-3 text-right">
-                      <span className={pnlInfo.className}>
-                        {pnlInfo.text}
-                        {pnlInfo.roiText && pnlInfo.text !== '—' && ` (${pnlInfo.roiText})`}
+                      <span className={vals.className}>
+                        {vals.pnlText}
+                        {vals.roiText && vals.pnlText !== '—' && ` (${vals.roiText})`}
                       </span>
                     </td>
                   </tr>
@@ -355,36 +409,11 @@ export default function InventoryTable({ summaries }: Props) {
               <table className="min-w-full border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-zinc-700 bg-zinc-800 text-zinc-300">
-                    <th 
-                      className="text-left py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none"
-                      onClick={() => handleLotHeaderClick('buyDatetime')}
-                    >
-                      Buy Date {renderSortIndicator(lotSortKey, 'buyDatetime', lotSortDir)}
-                    </th>
-                    <th 
-                      className="text-left py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none"
-                      onClick={() => handleLotHeaderClick('broker')}
-                    >
-                      Broker {renderSortIndicator(lotSortKey, 'broker', lotSortDir)}
-                    </th>
-                    <th 
-                      className="text-right py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none"
-                      onClick={() => handleLotHeaderClick('buyPrice')}
-                    >
-                      Buy Price {renderSortIndicator(lotSortKey, 'buyPrice', lotSortDir)}
-                    </th>
-                    <th 
-                      className="text-right py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none"
-                      onClick={() => handleLotHeaderClick('originalQuantity')}
-                    >
-                      Original Qty {renderSortIndicator(lotSortKey, 'originalQuantity', lotSortDir)}
-                    </th>
-                    <th 
-                      className="text-right py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none"
-                      onClick={() => handleLotHeaderClick('remainingQuantity')}
-                    >
-                      Remaining Qty {renderSortIndicator(lotSortKey, 'remainingQuantity', lotSortDir)}
-                    </th>
+                    <HeaderCell label="Buy Date" sortKey="buyDatetime" align="left" onClick={() => handleLotHeaderClick('buyDatetime')} />
+                    <HeaderCell label="Broker" sortKey="broker" align="left" onClick={() => handleLotHeaderClick('broker')} />
+                    <HeaderCell label="Buy Price" sortKey="buyPrice" onClick={() => handleLotHeaderClick('buyPrice')} />
+                    <HeaderCell label="Original Qty" sortKey="originalQuantity" onClick={() => handleLotHeaderClick('originalQuantity')} />
+                    <HeaderCell label="Remaining Qty" sortKey="remainingQuantity" onClick={() => handleLotHeaderClick('remainingQuantity')} />
                     <th className="text-right py-2 px-3 font-medium">Unrealized PnL</th>
                   </tr>
                 </thead>

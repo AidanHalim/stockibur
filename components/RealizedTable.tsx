@@ -33,123 +33,122 @@ type Trade = {
   broker: string | null;
 };
 
-// Sort Types
-type SummarySortKey = 'ticker' | 'totalPnL';
-type DetailSortKey = 'buyDatetime' | 'broker' | 'sellDatetime' | 'buyPrice' | 'sellPrice' | 'quantity' | 'pnl';
 type SortDir = 'asc' | 'desc';
+type SummarySortKey = 'ticker' | 'totalPnL' | 'count';
+type DetailSortKey = 'buyDatetime' | 'broker' | 'sellDatetime' | 'buyPrice' | 'sellPrice' | 'quantity' | 'pnl';
+
+type SortState<T> = { key: T; dir: SortDir }[];
 
 export default function RealizedTable({ rows }: Props) {
   const router = useRouter();
   const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
-  
-  // State for the "Detail" popup (showing lots for a specific ticker)
   const [selectedTicker, setSelectedTicker] = useState<string | null>(null);
 
-  // Sorting State for Main Table
-  const [summarySortKey, setSummarySortKey] = useState<SummarySortKey>('ticker');
-  const [summarySortDir, setSummarySortDir] = useState<SortDir>('asc');
+  const [summarySortHistory, setSummarySortHistory] = useState<SortState<SummarySortKey>>([
+    { key: 'ticker', dir: 'asc' }
+  ]);
 
-  // Sorting State for Detail Table
-  const [detailSortKey, setDetailSortKey] = useState<DetailSortKey>('sellDatetime');
-  const [detailSortDir, setDetailSortDir] = useState<SortDir>('desc');
+  const [detailSortHistory, setDetailSortHistory] = useState<SortState<DetailSortKey>>([
+    { key: 'sellDatetime', dir: 'desc' }
+  ]);
 
-  // Group rows by ticker for the main view
+  const handleSort = <T extends string>(
+    key: T, 
+    history: SortState<T>, 
+    setHistory: (val: SortState<T>) => void
+  ) => {
+    const currentPrimary = history[0];
+    if (currentPrimary && currentPrimary.key === key) {
+      if (currentPrimary.dir === 'asc') {
+        setHistory([{ ...currentPrimary, dir: 'desc' }, ...history.slice(1)]);
+      } else {
+        setHistory(history.filter(h => h.key !== key));
+      }
+    } else {
+      const newHistory = [{ key, dir: 'asc' as SortDir }, ...history.filter(h => h.key !== key)];
+      setHistory(newHistory.slice(0, 2));
+    }
+  };
+
+  const handleSummarySort = (key: SummarySortKey) => handleSort(key, summarySortHistory, setSummarySortHistory);
+  const handleDetailSort = (key: DetailSortKey) => handleSort(key, detailSortHistory, setDetailSortHistory);
+
+  const renderSortIndicator = <T extends string>(history: SortState<T>, targetKey: T) => {
+    const index = history.findIndex(h => h.key === targetKey);
+    const isActive = index !== -1;
+    const direction = isActive ? history[index].dir : 'asc';
+    
+    return (
+      <span className={`ml-1 inline-block w-4 text-center text-[10px] ${isActive ? (index === 0 ? 'text-zinc-200' : 'text-zinc-500') : 'invisible'}`}>
+        {direction === 'asc' ? '▲' : '▼'}
+        {index > 0 && <sup className="ml-0.5">{index + 1}</sup>}
+      </span>
+    );
+  };
+
+  // Helper Header Cell
+  const HeaderCell = ({ label, sortKey, align = 'right', onClick }: { label: string, sortKey: string, align?: 'left'|'right', onClick: () => void }) => (
+    <th className={`py-2 px-3 font-medium cursor-pointer hover:bg-zinc-800 select-none ${align === 'left' ? 'text-left' : 'text-right'}`} onClick={onClick}>
+      <div className={`flex items-center gap-1 ${align === 'left' ? 'justify-start' : 'justify-end'}`}>
+        {label}
+        {/* Type assertion needed because HeaderCell is generic */}
+        {renderSortIndicator(
+          ['ticker', 'totalPnL', 'count'].includes(sortKey) ? summarySortHistory as any : detailSortHistory as any, 
+          sortKey
+        )}
+      </div>
+    </th>
+  );
+
   const tickerSummaries = useMemo(() => {
     const groups: Record<string, { totalPnL: number; count: number }> = {};
-    
     for (const row of rows) {
-      if (!groups[row.ticker]) {
-        groups[row.ticker] = { totalPnL: 0, count: 0 };
-      }
+      if (!groups[row.ticker]) groups[row.ticker] = { totalPnL: 0, count: 0 };
       groups[row.ticker].totalPnL += row.pnl;
       groups[row.ticker].count += 1;
     }
+    const result = Object.entries(groups).map(([ticker, data]) => ({ ticker, totalPnL: data.totalPnL, count: data.count }));
 
-    const result = Object.entries(groups)
-      .map(([ticker, data]) => ({
-        ticker,
-        totalPnL: data.totalPnL,
-        count: data.count,
-      }));
-
-    // Apply Sort
     return result.sort((a, b) => {
-      if (summarySortKey === 'ticker') {
-        return summarySortDir === 'asc' 
-          ? a.ticker.localeCompare(b.ticker) 
-          : b.ticker.localeCompare(a.ticker);
-      } else {
-        // totalPnL
-        return summarySortDir === 'asc' 
-          ? a.totalPnL - b.totalPnL 
-          : b.totalPnL - a.totalPnL;
+      for (const { key, dir } of summarySortHistory) {
+        let cmp = 0;
+        if (key === 'ticker') cmp = a.ticker.localeCompare(b.ticker);
+        else if (key === 'totalPnL') cmp = a.totalPnL - b.totalPnL;
+        else if (key === 'count') cmp = a.count - b.count;
+        if (cmp !== 0) return dir === 'asc' ? cmp : -cmp;
       }
+      return 0;
     });
-  }, [rows, summarySortKey, summarySortDir]);
+  }, [rows, summarySortHistory]);
 
-  // Filter rows for the selected ticker (for the detail modal)
   const detailRows = useMemo(() => {
     if (!selectedTicker) return [];
-    
     const filtered = rows.filter((r) => r.ticker === selectedTicker);
-
-    // Apply Sort
     return filtered.sort((a, b) => {
-      let valA: any = a[detailSortKey];
-      let valB: any = b[detailSortKey];
-
-      // Handle strings
-      if (detailSortKey === 'broker') {
-        valA = valA || '';
-        valB = valB || '';
-        return detailSortDir === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
+      for (const { key, dir } of detailSortHistory) {
+        let valA: any = a[key];
+        let valB: any = b[key];
+        let cmp = 0;
+        if (key === 'broker') {
+          valA = valA || ''; valB = valB || '';
+          cmp = valA.localeCompare(valB);
+        } else if (key === 'buyDatetime' || key === 'sellDatetime') {
+          cmp = valA.getTime() - valB.getTime();
+        } else {
+          cmp = Number(valA) - Number(valB);
+        }
+        if (cmp !== 0) return dir === 'asc' ? cmp : -cmp;
       }
-
-      // Handle Dates
-      if (detailSortKey === 'buyDatetime' || detailSortKey === 'sellDatetime') {
-        return detailSortDir === 'asc' 
-          ? valA.getTime() - valB.getTime() 
-          : valB.getTime() - valA.getTime();
-      }
-
-      // Handle numbers
-      return detailSortDir === 'asc' ? valA - valB : valB - valA;
+      return 0;
     });
-  }, [rows, selectedTicker, detailSortKey, detailSortDir]);
-
-  const handleSummarySort = (key: SummarySortKey) => {
-    if (summarySortKey === key) {
-      setSummarySortDir(summarySortDir === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSummarySortKey(key);
-      setSummarySortDir('asc');
-    }
-  };
-
-  const handleDetailSort = (key: DetailSortKey) => {
-    if (detailSortKey === key) {
-      setDetailSortDir(detailSortDir === 'asc' ? 'desc' : 'asc');
-    } else {
-      setDetailSortKey(key);
-      setDetailSortDir('asc');
-    }
-  };
-
-  const renderSortIndicator = (currentKey: string, targetKey: string, dir: SortDir) => {
-    if (currentKey !== targetKey) return null;
-    return <span className="ml-1 text-[10px] text-zinc-500">{dir === 'asc' ? '▲' : '▼'}</span>;
-  };
+  }, [rows, selectedTicker, detailSortHistory]);
 
   async function handleEdit(tradeId: string) {
     try {
       const res = await fetch(`/api/trades/${tradeId}`);
       const data = await res.json();
       if (data.ok) {
-        const trade = {
-          ...data.trade,
-          datetime: new Date(data.trade.datetime),
-        };
-        setEditingTrade(trade);
+        setEditingTrade({ ...data.trade, datetime: new Date(data.trade.datetime) });
       } else {
         alert('Failed to load trade details');
       }
@@ -161,58 +160,22 @@ export default function RealizedTable({ rows }: Props) {
 
   return (
     <>
-      {rows.length === 0 ? (
-        <p className="text-sm text-zinc-500">
-          No realized PnL yet. When you sell and allocate lots, closed
-          portions will appear here.
-        </p>
-      ) : (
+      {rows.length === 0 ? <p className="text-sm text-zinc-500">No realized PnL yet.</p> : (
         <div className="overflow-x-auto text-sm border border-zinc-800 rounded-lg">
           <table className="min-w-full border-collapse">
             <thead>
               <tr className="border-b border-zinc-700 bg-zinc-900 text-zinc-300">
-                <th 
-                  className="text-left py-2 px-3 font-medium cursor-pointer hover:bg-zinc-800 select-none"
-                  onClick={() => handleSummarySort('ticker')}
-                >
-                  Ticker {renderSortIndicator(summarySortKey, 'ticker', summarySortDir)}
-                </th>
-                <th className="text-right py-2 px-3 font-medium">Trades Closed</th>
-                <th 
-                  className="text-right py-2 px-3 font-medium cursor-pointer hover:bg-zinc-800 select-none"
-                  onClick={() => handleSummarySort('totalPnL')}
-                >
-                  Total Realized PnL {renderSortIndicator(summarySortKey, 'totalPnL', summarySortDir)}
-                </th>
+                <HeaderCell label="Ticker" sortKey="ticker" align="left" onClick={() => handleSummarySort('ticker')} />
+                <HeaderCell label="Trades Closed" sortKey="count" onClick={() => handleSummarySort('count')} />
+                <HeaderCell label="Total Realized PnL" sortKey="totalPnL" onClick={() => handleSummarySort('totalPnL')} />
               </tr>
             </thead>
             <tbody>
               {tickerSummaries.map((summary) => (
-                <tr
-                  key={summary.ticker}
-                  onClick={() => setSelectedTicker(summary.ticker)}
-                  className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800 cursor-pointer transition-colors"
-                  title={`View details for ${summary.ticker}`}
-                >
-                  <td className="py-2 px-3 font-mono text-zinc-200 font-medium">
-                    {summary.ticker}
-                  </td>
-                  <td className="py-2 px-3 text-right text-zinc-400">
-                    {summary.count}
-                  </td>
-                  <td className="py-2 px-3 text-right">
-                    <span
-                      className={
-                        summary.totalPnL > 0
-                          ? 'text-green-500 font-medium'
-                          : summary.totalPnL < 0
-                          ? 'text-red-500 font-medium'
-                          : 'text-zinc-400'
-                      }
-                    >
-                      {formatNumber(summary.totalPnL, 2)}
-                    </span>
-                  </td>
+                <tr key={summary.ticker} onClick={() => setSelectedTicker(summary.ticker)} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800 cursor-pointer transition-colors">
+                  <td className="py-2 px-3 font-mono text-zinc-200 font-medium">{summary.ticker}</td>
+                  <td className="py-2 px-3 text-right text-zinc-400">{summary.count}</td>
+                  <td className="py-2 px-3 text-right"><span className={summary.totalPnL > 0 ? 'text-green-500 font-medium' : summary.totalPnL < 0 ? 'text-red-500 font-medium' : 'text-zinc-400'}>{formatNumber(summary.totalPnL, 2)}</span></td>
                 </tr>
               ))}
             </tbody>
@@ -220,126 +183,33 @@ export default function RealizedTable({ rows }: Props) {
         </div>
       )}
 
-      {/* Detail Modal (List of closed lots for selected ticker) */}
       {selectedTicker && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
-          onClick={() => setSelectedTicker(null)}
-        >
-          <div
-            className="bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl w-full max-w-4xl mx-4 p-6 text-sm flex flex-col max-h-[90vh]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-white">
-                {selectedTicker} – Closed Lots
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSelectedTicker(null)}
-                className="text-xs px-2 py-1 rounded border border-zinc-700 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
-              >
-                Close
-              </button>
-            </div>
-
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setSelectedTicker(null)}>
+          <div className="bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl w-full max-w-4xl mx-4 p-6 text-sm flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4"><h3 className="text-lg font-semibold text-white">{selectedTicker} – Closed Lots</h3><button type="button" onClick={() => setSelectedTicker(null)} className="text-xs px-2 py-1 rounded border border-zinc-700 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors">Close</button></div>
             <div className="overflow-x-auto border border-zinc-700 rounded flex-1">
               <table className="min-w-full border-collapse text-xs sm:text-sm">
                 <thead className="sticky top-0 bg-zinc-800 z-10 shadow-sm">
                   <tr className="border-b border-zinc-700 text-zinc-300">
-                    <th 
-                      className="text-left py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none"
-                      onClick={() => handleDetailSort('buyDatetime')}
-                    >
-                      Buy Date {renderSortIndicator(detailSortKey, 'buyDatetime', detailSortDir)}
-                    </th>
-                    <th 
-                      className="text-left py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none"
-                      onClick={() => handleDetailSort('broker')}
-                    >
-                      Broker {renderSortIndicator(detailSortKey, 'broker', detailSortDir)}
-                    </th>
-                    <th 
-                      className="text-left py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none"
-                      onClick={() => handleDetailSort('sellDatetime')}
-                    >
-                      Sell Date {renderSortIndicator(detailSortKey, 'sellDatetime', detailSortDir)}
-                    </th>
-                    <th 
-                      className="text-right py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none"
-                      onClick={() => handleDetailSort('buyPrice')}
-                    >
-                      Buy Price {renderSortIndicator(detailSortKey, 'buyPrice', detailSortDir)}
-                    </th>
-                    <th 
-                      className="text-right py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none"
-                      onClick={() => handleDetailSort('sellPrice')}
-                    >
-                      Sell Price {renderSortIndicator(detailSortKey, 'sellPrice', detailSortDir)}
-                    </th>
-                    <th 
-                      className="text-right py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none"
-                      onClick={() => handleDetailSort('quantity')}
-                    >
-                      Quantity {renderSortIndicator(detailSortKey, 'quantity', detailSortDir)}
-                    </th>
-                    <th 
-                      className="text-right py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none"
-                      onClick={() => handleDetailSort('pnl')}
-                    >
-                      Realized PnL {renderSortIndicator(detailSortKey, 'pnl', detailSortDir)}
-                    </th>
+                    <HeaderCell label="Buy Date" sortKey="buyDatetime" align="left" onClick={() => handleDetailSort('buyDatetime')} />
+                    <HeaderCell label="Broker" sortKey="broker" align="left" onClick={() => handleDetailSort('broker')} />
+                    <HeaderCell label="Sell Date" sortKey="sellDatetime" align="left" onClick={() => handleDetailSort('sellDatetime')} />
+                    <HeaderCell label="Buy Price" sortKey="buyPrice" onClick={() => handleDetailSort('buyPrice')} />
+                    <HeaderCell label="Sell Price" sortKey="sellPrice" onClick={() => handleDetailSort('sellPrice')} />
+                    <HeaderCell label="Quantity" sortKey="quantity" onClick={() => handleDetailSort('quantity')} />
+                    <HeaderCell label="Realized PnL" sortKey="pnl" onClick={() => handleDetailSort('pnl')} />
                   </tr>
                 </thead>
                 <tbody>
                   {detailRows.map((r, idx) => (
-                    <tr
-                      key={idx}
-                      onClick={() => handleEdit(r.sellTradeId)}
-                      className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 cursor-pointer transition-colors"
-                      title="Click to edit this Sell trade"
-                    >
-                      <td className="py-2 px-3 text-zinc-400">
-                        {r.buyDatetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}
-                      </td>
-                      <td className="py-2 px-3 text-zinc-400 italic">
-                        {r.broker || '—'}
-                      </td>
-                      <td className="py-2 px-3 text-zinc-400">
-                        {r.sellDatetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}
-                      </td>
-                      <td className="py-2 px-3 text-right text-zinc-400">
-                        {formatNumber(r.buyPrice, 2)}
-                      </td>
-                      <td className="py-2 px-3 text-right text-zinc-400">
-                        {formatNumber(r.sellPrice, 2)}
-                      </td>
-                      <td className="py-2 px-3 text-right text-zinc-400">
-                        {formatQuantity(r.quantity)}
-                      </td>
-                      <td className="py-2 px-3 text-right">
-                        {(() => {
-                          let roiText: string | null = null;
-                          if (r.buyPrice > 0) {
-                            const roi = ((r.sellPrice - r.buyPrice) / r.buyPrice) * 100;
-                            roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
-                          }
-
-                          const pnlClass =
-                            r.pnl > 0
-                              ? 'text-green-500 font-medium'
-                              : r.pnl < 0
-                              ? 'text-red-500 font-medium'
-                              : 'text-zinc-400';
-
-                          return (
-                            <span className={pnlClass}>
-                              {formatNumber(r.pnl, 2)}
-                              {roiText && ` (${roiText})`}
-                            </span>
-                          );
-                        })()}
-                      </td>
+                    <tr key={idx} onClick={() => handleEdit(r.sellTradeId)} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 cursor-pointer transition-colors">
+                      <td className="py-2 px-3 text-zinc-400">{r.buyDatetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}</td>
+                      <td className="py-2 px-3 text-zinc-400 italic">{r.broker || '—'}</td>
+                      <td className="py-2 px-3 text-zinc-400">{r.sellDatetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}</td>
+                      <td className="py-2 px-3 text-right text-zinc-400">{formatNumber(r.buyPrice, 2)}</td>
+                      <td className="py-2 px-3 text-right text-zinc-400">{formatNumber(r.sellPrice, 2)}</td>
+                      <td className="py-2 px-3 text-right text-zinc-400">{formatQuantity(r.quantity)}</td>
+                      <td className="py-2 px-3 text-right"><span className={r.pnl > 0 ? 'text-green-500 font-medium' : r.pnl < 0 ? 'text-red-500 font-medium' : 'text-zinc-400'}>{formatNumber(r.pnl, 2)}</span></td>
                     </tr>
                   ))}
                 </tbody>
@@ -349,17 +219,7 @@ export default function RealizedTable({ rows }: Props) {
         </div>
       )}
 
-      {/* Edit Modal (Triggered from detail rows) */}
-      {editingTrade && (
-        <EditTradeModal
-          trade={editingTrade}
-          onClose={() => {
-            setEditingTrade(null);
-            router.refresh(); 
-          }}
-          onSwitch={handleEdit} 
-        />
-      )}
+      {editingTrade && <EditTradeModal trade={editingTrade} onClose={() => { setEditingTrade(null); router.refresh(); }} onSwitch={handleEdit} />}
     </>
   );
 }

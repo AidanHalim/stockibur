@@ -43,15 +43,120 @@ type Trade = {
   broker: string | null;
 };
 
+// Sort Types
+type SortDir = 'asc' | 'desc';
+type BucketSortKey = 'labelLong' | 'pnl';
+type TradeSortKey = 'ticker' | 'buyDatetime' | 'broker' | 'sellDatetime' | 'quantity' | 'buyPrice' | 'sellPrice' | 'pnl';
+
+type SortState<T> = { key: T; dir: SortDir }[];
+
 export default function PnLAnalytics({ data }: Props) {
-  // ... (hooks and logic unchanged)
   const router = useRouter();
   const [timeframe, setTimeframe] = useState<Timeframe>('monthly');
   const [selectedBucket, setSelectedBucket] = useState<Bucket | null>(null);
   const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
 
+  // Sorting State for Buckets Table (Period vs PnL)
+  const [bucketSortHistory, setBucketSortHistory] = useState<SortState<BucketSortKey>>([]);
+
+  // Sorting State for Trade Detail Modal
+  const [tradeSortHistory, setTradeSortHistory] = useState<SortState<TradeSortKey>>([
+    { key: 'sellDatetime', dir: 'desc' }
+  ]);
+
+  // Generic Sort Handler
+  const handleSort = <T extends string>(
+    key: T, 
+    history: SortState<T>, 
+    setHistory: (val: SortState<T>) => void
+  ) => {
+    const currentPrimary = history[0];
+    if (currentPrimary && currentPrimary.key === key) {
+      if (currentPrimary.dir === 'asc') {
+        setHistory([{ ...currentPrimary, dir: 'desc' }, ...history.slice(1)]);
+      } else {
+        setHistory(history.filter(h => h.key !== key));
+      }
+    } else {
+      const newHistory = [{ key, dir: 'asc' as SortDir }, ...history.filter(h => h.key !== key)];
+      setHistory(newHistory.slice(0, 2));
+    }
+  };
+
+  const handleBucketSort = (key: BucketSortKey) => handleSort(key, bucketSortHistory, setBucketSortHistory);
+  const handleTradeSort = (key: TradeSortKey) => handleSort(key, tradeSortHistory, setTradeSortHistory);
+
+  const renderSortIndicator = <T extends string>(history: SortState<T>, targetKey: T) => {
+    const index = history.findIndex(h => h.key === targetKey);
+    const isActive = index !== -1;
+    const direction = isActive ? history[index].dir : 'asc';
+    
+    return (
+      <span className={`ml-1 inline-block w-4 text-center text-[10px] ${isActive ? (index === 0 ? 'text-zinc-200' : 'text-zinc-500') : 'invisible'}`}>
+        {direction === 'asc' ? '▲' : '▼'}
+        {index > 0 && <sup className="ml-0.5">{index + 1}</sup>}
+      </span>
+    );
+  };
+
+  const HeaderCell = ({ label, sortKey, align = 'right', onClick }: { label: string, sortKey: string, align?: 'left'|'right', onClick: () => void }) => (
+    <th className={`py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none ${align === 'left' ? 'text-left' : 'text-right'}`} onClick={onClick}>
+      <div className={`flex items-center gap-1 ${align === 'left' ? 'justify-start' : 'justify-end'}`}>
+        {label}
+        {renderSortIndicator(
+          ['labelLong', 'pnl'].includes(sortKey) ? bucketSortHistory as any : tradeSortHistory as any, 
+          sortKey
+        )}
+      </div>
+    </th>
+  );
+
   const buckets = useMemo(() => buildBuckets(data, timeframe), [data, timeframe]);
-  const tableBuckets = useMemo(() => [...buckets].sort((a, b) => b.key.localeCompare(a.key)), [buckets]);
+
+  // Sorted Buckets for Table
+  const tableBuckets = useMemo(() => {
+    const base = [...buckets].sort((a, b) => b.key.localeCompare(a.key));
+    if (bucketSortHistory.length === 0) return base;
+
+    return base.sort((a, b) => {
+      for (const { key, dir } of bucketSortHistory) {
+        let cmp = 0;
+        if (key === 'labelLong') {
+          cmp = a.key.localeCompare(b.key);
+        } else if (key === 'pnl') {
+          cmp = a.pnl - b.pnl;
+        }
+        if (cmp !== 0) return dir === 'asc' ? cmp : -cmp;
+      }
+      return 0;
+    });
+  }, [buckets, bucketSortHistory]);
+
+  // Sorted Trades for Modal
+  const sortedTrades = useMemo(() => {
+    if (!selectedBucket) return [];
+    return [...selectedBucket.trades].sort((a, b) => {
+      for (const { key, dir } of tradeSortHistory) {
+        let valA: any = a[key];
+        let valB: any = b[key];
+        let cmp = 0;
+
+        if (key === 'broker' || key === 'ticker') {
+          valA = valA || '';
+          valB = valB || '';
+          cmp = valA.localeCompare(valB);
+        } else if (key === 'buyDatetime' || key === 'sellDatetime') {
+          cmp = new Date(valA).getTime() - new Date(valB).getTime();
+        } else {
+          cmp = Number(valA) - Number(valB);
+        }
+
+        if (cmp !== 0) return dir === 'asc' ? cmp : -cmp;
+      }
+      return 0;
+    });
+  }, [selectedBucket, tradeSortHistory]);
+
   const total = buckets.reduce((sum, b) => sum + b.pnl, 0);
   const maxAbs = buckets.reduce((max, b) => Math.max(max, Math.abs(b.pnl)), 0);
   const chartRef = useRef<HTMLDivElement | null>(null);
@@ -79,7 +184,7 @@ export default function PnLAnalytics({ data }: Props) {
   return (
     <>
       <div className="space-y-4">
-        {/* ... (Timeframe selector) */}
+        {/* Timeframe selector */}
         <div className="flex flex-wrap items-center gap-2 justify-between">
           <div className="inline-flex rounded-md border border-zinc-700 overflow-hidden text-xs sm:text-sm">
             {(['daily', 'weekly', 'monthly', 'yearly', 'ytd'] as Timeframe[]).map((tf) => (
@@ -89,7 +194,7 @@ export default function PnLAnalytics({ data }: Props) {
           <div className="text-xs sm:text-sm text-gray-300">Total PnL: <span className={total > 0 ? 'text-green-500 font-semibold' : total < 0 ? 'text-red-500 font-semibold' : 'font-semibold text-white'}>{formatNumber(total, 2)}</span></div>
         </div>
 
-        {/* ... (Chart) */}
+        {/* Chart */}
         {buckets.length === 0 ? <p className="text-sm text-gray-500">No realized PnL yet. Close some positions to see analytics here.</p> : (
           <div className="border border-zinc-800 rounded-md p-3 bg-zinc-900">
             <div ref={chartRef} className="h-48 flex items-end gap-2 overflow-x-auto pb-4 scrollbar-thin scrollbar-track-zinc-900 scrollbar-thumb-zinc-700">
@@ -110,11 +215,16 @@ export default function PnLAnalytics({ data }: Props) {
           </div>
         )}
 
-        {/* ... (Table view) */}
+        {/* Table view */}
         {buckets.length > 0 && (
           <div className="overflow-x-auto text-sm border border-zinc-800 rounded-lg">
             <table className="min-w-full border-collapse">
-              <thead><tr className="border-b border-zinc-700 bg-zinc-800 text-gray-300"><th className="text-left py-2 px-3 font-medium">Period</th><th className="text-right py-2 px-3 font-medium">PnL</th></tr></thead>
+              <thead>
+                <tr className="border-b border-zinc-700 bg-zinc-900 text-zinc-300">
+                  <HeaderCell label="Period" sortKey="labelLong" align="left" onClick={() => handleBucketSort('labelLong')} />
+                  <HeaderCell label="PnL" sortKey="pnl" onClick={() => handleBucketSort('pnl')} />
+                </tr>
+              </thead>
               <tbody>{tableBuckets.map((b) => (<tr key={b.key} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 cursor-pointer transition-colors" onClick={() => setSelectedBucket(b)}><td className="py-2 px-3 text-gray-300">{b.labelLong}</td><td className="py-2 px-3 text-right"><span className={b.pnl > 0 ? 'text-green-500 font-medium' : b.pnl < 0 ? 'text-red-500 font-medium' : 'text-gray-400'}>{formatNumber(b.pnl, 2)}</span></td></tr>))}</tbody>
             </table>
           </div>
@@ -124,26 +234,25 @@ export default function PnLAnalytics({ data }: Props) {
       {/* Modal for trades */}
       {selectedBucket && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setSelectedBucket(null)}>
-          <div className="bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl max-w-3xl w-full mx-4 p-6 text-sm" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl max-w-3xl w-full mx-4 p-6 text-sm flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4"><h3 className="text-lg font-semibold text-white">Trades in {selectedBucket.labelLong}</h3><button type="button" onClick={() => setSelectedBucket(null)} className="text-xs px-2 py-1 rounded border border-zinc-700 text-gray-400 hover:text-white hover:bg-zinc-800 transition-colors">Close</button></div>
             {selectedBucket.trades.length === 0 ? <p className="text-sm text-gray-500">No trades in this period.</p> : (
-              <div className="overflow-x-auto border border-zinc-700 rounded">
+              <div className="overflow-x-auto border border-zinc-700 rounded flex-1">
                 <table className="min-w-full border-collapse text-xs sm:text-sm">
-                  <thead>
-                    <tr className="border-b border-zinc-700 bg-zinc-800 text-gray-300">
-                      <th className="text-left py-2 px-3 font-medium">Ticker</th>
-                      <th className="text-left py-2 px-3 font-medium">Buy Date</th>
-                      {/* Removed comment to fix hydration error */}
-                      <th className="text-left py-2 px-3 font-medium">Broker</th> 
-                      <th className="text-left py-2 px-3 font-medium">Sell Date</th>
-                      <th className="text-right py-2 px-3 font-medium">Qty</th>
-                      <th className="text-right py-2 px-3 font-medium">Buy Price</th>
-                      <th className="text-right py-2 px-3 font-medium">Sell Price</th>
-                      <th className="text-right py-2 px-3 font-medium">PnL</th>
+                  <thead className="sticky top-0 bg-zinc-800 z-10 shadow-sm">
+                    <tr className="border-b border-zinc-700 text-gray-300">
+                      <HeaderCell label="Ticker" sortKey="ticker" align="left" onClick={() => handleTradeSort('ticker')} />
+                      <HeaderCell label="Buy Date" sortKey="buyDatetime" align="left" onClick={() => handleTradeSort('buyDatetime')} />
+                      <HeaderCell label="Broker" sortKey="broker" align="left" onClick={() => handleTradeSort('broker')} />
+                      <HeaderCell label="Sell Date" sortKey="sellDatetime" align="left" onClick={() => handleTradeSort('sellDatetime')} />
+                      <HeaderCell label="Qty" sortKey="quantity" onClick={() => handleTradeSort('quantity')} />
+                      <HeaderCell label="Buy Price" sortKey="buyPrice" onClick={() => handleTradeSort('buyPrice')} />
+                      <HeaderCell label="Sell Price" sortKey="sellPrice" onClick={() => handleTradeSort('sellPrice')} />
+                      <HeaderCell label="PnL" sortKey="pnl" onClick={() => handleTradeSort('pnl')} />
                     </tr>
                   </thead>
                   <tbody>
-                    {selectedBucket.trades.map((t, idx) => (
+                    {sortedTrades.map((t, idx) => (
                       <tr key={idx} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 transition-colors" onClick={() => handleEdit(t.sellTradeId)}>
                         <td className="py-2 px-3 font-mono text-gray-300">{t.ticker}</td>
                         <td className="py-2 px-3 text-gray-400">{new Date(t.buyDatetime).toLocaleDateString('en-UK')}</td>
