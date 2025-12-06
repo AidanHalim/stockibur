@@ -34,31 +34,39 @@ type Props = {
 export default function EditTradeModal({ trade, onClose, onSwitch }: Props) {
   const router = useRouter();
   
-  // Form State
-  const [price, setPrice] = useState(trade.price.toString());
-  const [quantity, setQuantity] = useState(trade.quantity.toString());
-  const [fees, setFees] = useState(trade.fees?.toString() || '');
+  // Helpers
+  const formatInput = (val: string) => {
+    const clean = val.replace(/[^0-9.]/g, '');
+    const parts = clean.split('.');
+    if (parts.length > 2) return val;
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return parts.join('.');
+  };
+
+  const getRawValue = (val: string) => Number(val.replace(/,/g, ''));
+
+  const [price, setPrice] = useState(formatInput(trade.price.toString()));
+  // Initialize with formatted string
+  const [quantity, setQuantity] = useState('');
+  const [unit, setUnit] = useState<'lots' | 'shares'>('lots'); 
+  const [fees, setFees] = useState(formatInput(trade.fees?.toString() || ''));
   const [notes, setNotes] = useState(trade.notes || '');
   const [date, setDate] = useState('');
   const [broker, setBroker] = useState(trade.broker || '');
 
-  // UI State
+  // ... (Other states unchanged)
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<'EDIT' | 'DELETE_CONFIRM'>('EDIT');
-
-  // Relations State
   const [relatedTrades, setRelatedTrades] = useState<{ trade: RelatedTrade, matchQty: number }[]>([]);
   const [loadingRelations, setLoadingRelations] = useState(false);
-
-  // Broker Autocomplete State
   const [historyBrokers, setHistoryBrokers] = useState<string[]>([]);
   const [filteredBrokers, setFilteredBrokers] = useState<string[]>([]);
   const [showBrokerSuggestions, setShowBrokerSuggestions] = useState(false);
   const brokerWrapperRef = useRef<HTMLDivElement>(null);
 
-  // Load historical data (Brokers) on mount
+  // ... (Broker history load effect same as before) ...
   useEffect(() => {
     async function loadHistory() {
       try {
@@ -66,31 +74,20 @@ export default function EditTradeModal({ trade, onClose, onSwitch }: Props) {
         if (res.ok) {
           const trades = await res.json();
           if (Array.isArray(trades)) {
-            // Extract unique brokers (filter out null/empty)
-            const uniqueBrokers = Array.from(
-              new Set(trades.map((t: any) => t.broker).filter((b) => b && typeof b === 'string'))
-            ).sort() as string[];
+            const uniqueBrokers = Array.from(new Set(trades.map((t: any) => t.broker).filter((b) => b && typeof b === 'string'))).sort() as string[];
             setHistoryBrokers(uniqueBrokers);
           }
         }
-      } catch (err) {
-        console.error('Failed to load history', err);
-      }
+      } catch (err) { console.error(err); }
     }
     loadHistory();
   }, []);
 
-  // Filter Broker suggestions
   useEffect(() => {
-    if (!broker) {
-      setFilteredBrokers(historyBrokers);
-    } else {
-      const upper = broker.toUpperCase();
-      setFilteredBrokers(historyBrokers.filter((b) => b.toUpperCase().includes(upper)));
-    }
+    if (!broker) setFilteredBrokers(historyBrokers);
+    else { const upper = broker.toUpperCase(); setFilteredBrokers(historyBrokers.filter((b) => b.toUpperCase().includes(upper))); }
   }, [broker, historyBrokers]);
 
-  // Close dropdowns when clicking outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (brokerWrapperRef.current && !brokerWrapperRef.current.contains(event.target as Node)) {
@@ -113,11 +110,14 @@ export default function EditTradeModal({ trade, onClose, onSwitch }: Props) {
     const localDate = new Date(dateObj.getTime() - (offset * 60 * 1000));
     setDate(localDate.toISOString().split('T')[0]);
     
-    setPrice(trade.price.toString());
-    setQuantity(trade.quantity.toString());
-    setFees(trade.fees?.toString() || '');
+    setPrice(formatInput(trade.price.toString()));
+    setFees(formatInput(trade.fees?.toString() || ''));
     setNotes(trade.notes || '');
     setBroker(trade.broker || '');
+    
+    // Default unit lots, display quantity
+    setUnit('lots');
+    setQuantity(formatInput((trade.quantity / 100).toString()));
     
     setError(null);
     setView('EDIT');
@@ -126,6 +126,19 @@ export default function EditTradeModal({ trade, onClose, onSwitch }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trade]);
 
+  // Handle switching units
+  const handleUnitChange = (newUnit: 'lots' | 'shares') => {
+    const currentVal = getRawValue(quantity);
+    if (!Number.isNaN(currentVal)) {
+      if (newUnit === 'shares' && unit === 'lots') {
+        setQuantity(formatInput((currentVal * 100).toString()));
+      } else if (newUnit === 'lots' && unit === 'shares') {
+        setQuantity(formatInput((currentVal / 100).toString()));
+      }
+    }
+    setUnit(newUnit);
+  };
+
   async function fetchRelations() {
     setLoadingRelations(true);
     try {
@@ -133,25 +146,15 @@ export default function EditTradeModal({ trade, onClose, onSwitch }: Props) {
       if (res.ok) {
         const data = await res.json();
         const t = data.trade;
-        
         const related: { trade: RelatedTrade, matchQty: number }[] = [];
-        
         if (trade.side === 'BUY' && t.buyMatches) {
-          t.buyMatches.forEach((m: any) => {
-            related.push({ trade: m.sellTrade, matchQty: m.quantity });
-          });
+          t.buyMatches.forEach((m: any) => { related.push({ trade: m.sellTrade, matchQty: m.quantity }); });
         } else if (trade.side === 'SELL' && t.sellMatches) {
-          t.sellMatches.forEach((m: any) => {
-            related.push({ trade: m.buyTrade, matchQty: m.quantity });
-          });
+          t.sellMatches.forEach((m: any) => { related.push({ trade: m.buyTrade, matchQty: m.quantity }); });
         }
         setRelatedTrades(related);
       }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoadingRelations(false);
-    }
+    } catch (err) { console.error(err); } finally { setLoadingRelations(false); }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -159,14 +162,17 @@ export default function EditTradeModal({ trade, onClose, onSwitch }: Props) {
     setError(null);
     setSaving(true);
 
+    const rawQty = getRawValue(quantity);
+    const finalQty = unit === 'lots' ? rawQty * 100 : rawQty;
+
     try {
       const res = await fetch(`/api/trades/${trade.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          price: Number(price),
-          quantity: Number(quantity),
-          fees: fees ? Number(fees) : 0,
+          price: getRawValue(price),
+          quantity: finalQty,
+          fees: getRawValue(fees),
           notes: notes || '',
           broker: broker || '',
           date: date, 
@@ -174,9 +180,7 @@ export default function EditTradeModal({ trade, onClose, onSwitch }: Props) {
       });
 
       const data = await res.json();
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || 'Failed to update trade');
-      }
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Failed to update trade');
 
       router.refresh();
       onClose();
@@ -187,24 +191,13 @@ export default function EditTradeModal({ trade, onClose, onSwitch }: Props) {
   }
 
   async function handleDelete() {
-    setDeleting(true);
-    setError(null);
+    setDeleting(true); setError(null);
     try {
-      const res = await fetch(`/api/trades/${trade.id}`, {
-        method: 'DELETE',
-      });
+      const res = await fetch(`/api/trades/${trade.id}`, { method: 'DELETE' });
       const data = await res.json();
-      
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || 'Failed to delete trade');
-      }
-
-      router.refresh();
-      onClose();
-    } catch (err: any) {
-      setError(err.message);
-      setDeleting(false);
-    }
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Failed to delete trade');
+      router.refresh(); onClose();
+    } catch (err: any) { setError(err.message); setDeleting(false); }
   }
 
   return (
@@ -239,6 +232,7 @@ export default function EditTradeModal({ trade, onClose, onSwitch }: Props) {
               </div>
             </div>
 
+            {/* Related Trades */}
             <div className="mb-6 space-y-2">
               <h4 className="text-xs font-semibold text-zinc-500 uppercase tracking-wide">{trade.side === 'BUY' ? 'Sold In' : 'Allocated From'}</h4>
               {loadingRelations ? <div className="text-xs text-zinc-600 italic">Loading connected trades...</div> : relatedTrades.length === 0 ? <div className="text-xs text-zinc-600 italic">{trade.side === 'BUY' ? 'Not sold yet' : 'No allocation data found'}</div> : (
@@ -263,22 +257,54 @@ export default function EditTradeModal({ trade, onClose, onSwitch }: Props) {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-zinc-400 mb-1">Quantity</label>
-                  <input type="number" step="any" value={quantity} onChange={(e) => setQuantity(e.target.value)} className="w-full bg-transparent border border-zinc-700 rounded px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none" />
+                  <div className="flex">
+                    <input 
+                      type="text" 
+                      inputMode="decimal"
+                      value={quantity} 
+                      onChange={(e) => setQuantity(formatInput(e.target.value))} 
+                      className="w-full bg-transparent border border-r-0 border-zinc-700 rounded-l px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none" 
+                    />
+                    <select
+                      value={unit}
+                      onChange={(e) => handleUnitChange(e.target.value as 'lots' | 'shares')}
+                      className="bg-zinc-800 border border-zinc-700 text-white text-xs rounded-r px-2 focus:outline-none focus:border-zinc-500 cursor-pointer"
+                    >
+                      <option value="lots">Lots</option>
+                      <option value="shares">Shares</option>
+                    </select>
+                  </div>
+                  {unit === 'lots' && getRawValue(quantity) > 0 && (
+                    <div className="text-[10px] text-zinc-500 text-right mt-1">
+                      = {formatQuantity(getRawValue(quantity) * 100)} shares
+                    </div>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-zinc-400 mb-1">Price</label>
-                  <input type="number" step="any" value={price} onChange={(e) => setPrice(e.target.value)} className="w-full bg-transparent border border-zinc-700 rounded px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none" />
+                  <input 
+                    type="text" 
+                    inputMode="decimal"
+                    value={price} 
+                    onChange={(e) => setPrice(formatInput(e.target.value))} 
+                    className="w-full bg-transparent border border-zinc-700 rounded px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none" 
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-zinc-400 mb-1">Fees</label>
-                  <input type="number" step="any" value={fees} onChange={(e) => setFees(e.target.value)} className="w-full bg-transparent border border-zinc-700 rounded px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none" />
+                  <input 
+                    type="text" 
+                    inputMode="decimal"
+                    value={fees} 
+                    onChange={(e) => setFees(formatInput(e.target.value))} 
+                    className="w-full bg-transparent border border-zinc-700 rounded px-3 py-2 text-sm text-white focus:border-zinc-500 focus:outline-none" 
+                  />
                 </div>
               </div>
 
-              {/* Broker Input - Only for BUY trades */}
               {trade.side === 'BUY' && (
                 <div className="space-y-1 relative" ref={brokerWrapperRef}>
                   <label className="block text-xs font-medium text-zinc-400 mb-1">Broker</label>
@@ -297,13 +323,7 @@ export default function EditTradeModal({ trade, onClose, onSwitch }: Props) {
                   {showBrokerSuggestions && filteredBrokers.length > 0 && (
                     <ul className="absolute z-10 w-full mt-1 bg-zinc-900 border border-zinc-700 rounded shadow-lg max-h-48 overflow-auto">
                       {filteredBrokers.map((b) => (
-                        <li
-                          key={b}
-                          className="px-3 py-2 text-sm text-gray-300 hover:bg-zinc-800 hover:text-white cursor-pointer"
-                          onClick={() => handleSelectBroker(b)}
-                        >
-                          {b}
-                        </li>
+                        <li key={b} className="px-3 py-2 text-sm text-gray-300 hover:bg-zinc-800 hover:text-white cursor-pointer" onClick={() => handleSelectBroker(b)}>{b}</li>
                       ))}
                     </ul>
                   )}

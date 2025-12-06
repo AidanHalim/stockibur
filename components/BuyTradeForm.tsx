@@ -2,11 +2,12 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatQuantity } from '@/lib/format';
 
 export default function BuyTradeForm() {
   const router = useRouter();
 
+  // Inputs are strings to allow "1,000." formatting
   const [ticker, setTicker] = useState('');
   const [quantity, setQuantity] = useState('');
   const [price, setPrice] = useState('');
@@ -14,31 +15,49 @@ export default function BuyTradeForm() {
   const [fees, setFees] = useState('');
   const [notes, setNotes] = useState('');
   const [broker, setBroker] = useState('');
+  const [unit, setUnit] = useState<'lots' | 'shares'>('lots');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  // State for Ticker autocomplete
   const [historyTickers, setHistoryTickers] = useState<string[]>([]);
   const [filteredTickers, setFilteredTickers] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
-  // State for Broker autocomplete
   const [historyBrokers, setHistoryBrokers] = useState<string[]>([]);
   const [filteredBrokers, setFilteredBrokers] = useState<string[]>([]);
   const [showBrokerSuggestions, setShowBrokerSuggestions] = useState(false);
   const brokerWrapperRef = useRef<HTMLDivElement>(null);
 
-  // Set default date to today (local time) on mount
+  // Helper to format number string with commas
+  const formatInput = (val: string) => {
+    // Remove all non-numeric chars except dot
+    const clean = val.replace(/[^0-9.]/g, '');
+    
+    // Prevent multiple dots
+    const parts = clean.split('.');
+    if (parts.length > 2) return val; // invalid, return original or handle better
+    
+    // Add commas to integer part
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    
+    return parts.join('.');
+  };
+
+  // Helper to get raw number
+  const getRawValue = (val: string) => {
+    const clean = val.replace(/,/g, '');
+    return Number(clean);
+  };
+
   useEffect(() => {
     const now = new Date();
     const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
     setDate(localDate.toISOString().split('T')[0]);
   }, []);
 
-  // Load historical data (Tickers & Brokers) on mount
   useEffect(() => {
     async function loadHistory() {
       try {
@@ -46,11 +65,8 @@ export default function BuyTradeForm() {
         if (res.ok) {
           const trades = await res.json();
           if (Array.isArray(trades)) {
-            // Extract unique tickers
-            const uniqueTickers = Array.from(new Set(trades.map((t: any) => t.ticker))).sort() as string[];
-            setHistoryTickers(uniqueTickers);
-
-            // Extract unique brokers (filter out null/empty)
+            const unique = Array.from(new Set(trades.map((t: any) => t.ticker))).sort() as string[];
+            setHistoryTickers(unique);
             const uniqueBrokers = Array.from(
               new Set(trades.map((t: any) => t.broker).filter((b) => b && typeof b === 'string'))
             ).sort() as string[];
@@ -64,7 +80,6 @@ export default function BuyTradeForm() {
     loadHistory();
   }, []);
 
-  // Filter Ticker suggestions
   useEffect(() => {
     if (!ticker) {
       setFilteredTickers(historyTickers);
@@ -74,7 +89,6 @@ export default function BuyTradeForm() {
     }
   }, [ticker, historyTickers]);
 
-  // Filter Broker suggestions
   useEffect(() => {
     if (!broker) {
       setFilteredBrokers(historyBrokers);
@@ -84,7 +98,6 @@ export default function BuyTradeForm() {
     }
   }, [broker, historyBrokers]);
 
-  // Close dropdowns when clicking outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
@@ -98,7 +111,6 @@ export default function BuyTradeForm() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Fetch current price for a ticker and update the price field
   async function fetchAndSetPrice(selectedTicker: string) {
     try {
       const res = await fetch(`/api/positions/current-prices?ticker=${encodeURIComponent(selectedTicker)}`);
@@ -106,7 +118,8 @@ export default function BuyTradeForm() {
         const data = await res.json();
         const currentPrice = data.tickerPrice?.price ?? data.price;
         if (currentPrice !== undefined && currentPrice !== null) {
-          setPrice(String(currentPrice));
+          // Format the fetched price
+          setPrice(formatInput(String(currentPrice)));
         }
       }
     } catch (err) {
@@ -125,11 +138,13 @@ export default function BuyTradeForm() {
     setShowBrokerSuggestions(false);
   }
 
-  // Derived values for summary
-  const qtyNum = Number(quantity) || 0;
-  const priceNum = Number(price) || 0;
-  const feesNum = Number(fees) || 0;
-  const totalValue = qtyNum * priceNum;
+  // CALCULATION LOGIC CHANGED to use getRawValue
+  const rawQty = getRawValue(quantity) || 0;
+  const actualShares = unit === 'lots' ? rawQty * 100 : rawQty;
+  
+  const priceNum = getRawValue(price) || 0;
+  const feesNum = getRawValue(fees) || 0;
+  const totalValue = actualShares * priceNum;
   const totalCost = totalValue + feesNum;
 
   async function handleSubmit(e: React.FormEvent) {
@@ -143,7 +158,7 @@ export default function BuyTradeForm() {
       return;
     }
 
-    if (Number.isNaN(qtyNum) || qtyNum <= 0 || Number.isNaN(priceNum) || priceNum <= 0) {
+    if (actualShares <= 0 || Number.isNaN(priceNum) || priceNum <= 0) {
       setError('Quantity and price must be positive numbers.');
       return;
     }
@@ -157,7 +172,7 @@ export default function BuyTradeForm() {
         body: JSON.stringify({
           ticker: upperTicker,
           side: 'BUY',
-          quantity: qtyNum,
+          quantity: actualShares,
           price: priceNum,
           date: date,
           fees: feesNum,
@@ -171,24 +186,18 @@ export default function BuyTradeForm() {
         throw new Error(data.error || 'Failed to create BUY trade');
       }
 
-      setSuccess('Buy trade added.');
+      setSuccess(`Buy trade added (${formatQuantity(actualShares)} shares).`);
       setTicker('');
       setQuantity('');
       setPrice('');
-      
       const now = new Date();
       const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
       setDate(localDate.toISOString().split('T')[0]);
-      
       setFees('');
       setNotes('');
-      setBroker(''); // Reset broker
-      
-      // Update history lists immediately
+      setBroker('');
       setHistoryTickers(prev => Array.from(new Set([...prev, upperTicker])).sort());
-      if (broker) {
-        setHistoryBrokers(prev => Array.from(new Set([...prev, broker])).sort());
-      }
+      if (broker) setHistoryBrokers(prev => Array.from(new Set([...prev, broker])).sort());
 
       router.refresh();
     } catch (err: any) {
@@ -212,7 +221,7 @@ export default function BuyTradeForm() {
       )}
 
       <div className="grid grid-cols-2 gap-4">
-        {/* Ticker Input with Autocomplete */}
+        {/* Ticker */}
         <div className="space-y-1 relative" ref={wrapperRef}>
           <label className="block text-xs font-medium text-gray-400">Ticker</label>
           <input
@@ -230,11 +239,7 @@ export default function BuyTradeForm() {
           {showSuggestions && filteredTickers.length > 0 && (
             <ul className="absolute z-10 w-full mt-1 bg-zinc-900 border border-zinc-700 rounded shadow-lg max-h-48 overflow-auto">
               {filteredTickers.map((t) => (
-                <li
-                  key={t}
-                  className="px-3 py-2 text-sm text-gray-300 hover:bg-zinc-800 hover:text-white cursor-pointer font-mono"
-                  onClick={() => handleSelectTicker(t)}
-                >
+                <li key={t} className="px-3 py-2 text-sm text-gray-300 hover:bg-zinc-800 hover:text-white cursor-pointer font-mono" onClick={() => handleSelectTicker(t)}>
                   {t}
                 </li>
               ))}
@@ -242,32 +247,46 @@ export default function BuyTradeForm() {
           )}
         </div>
 
+        {/* Quantity (Formatted) */}
         <div className="space-y-1">
           <label className="block text-xs font-medium text-gray-400">Quantity</label>
-          <input
-            type="number"
-            step="any"
-            min="0"
-            value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
-            className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
-          />
+          <div className="flex">
+            <input
+              type="text" // Changed to text
+              inputMode="decimal"
+              value={quantity}
+              onChange={(e) => setQuantity(formatInput(e.target.value))}
+              className="w-full border border-r-0 border-zinc-700 rounded-l px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
+            />
+            <select
+              value={unit}
+              onChange={(e) => setUnit(e.target.value as 'lots' | 'shares')}
+              className="bg-zinc-800 border border-zinc-700 text-white text-xs rounded-r px-2 focus:outline-none focus:border-green-500 cursor-pointer"
+            >
+              <option value="lots">Lots</option>
+              <option value="shares">Shares</option>
+            </select>
+          </div>
+          {unit === 'lots' && rawQty > 0 && (
+            <div className="text-[10px] text-zinc-500 text-right">
+              = {formatQuantity(actualShares)} shares
+            </div>
+          )}
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
+        {/* Price (Formatted) */}
         <div className="space-y-1">
-          <label className="block text-xs font-medium text-gray-400">Price</label>
+          <label className="block text-xs font-medium text-gray-400">Price (per share)</label>
           <input
-            type="number"
-            step="any"
-            min="0"
+            type="text" // Changed to text
+            inputMode="decimal"
             value={price}
-            onChange={(e) => setPrice(e.target.value)}
+            onChange={(e) => setPrice(formatInput(e.target.value))}
             className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
           />
         </div>
-
         <div className="space-y-1">
           <label className="block text-xs font-medium text-gray-400">Date</label>
           <input
@@ -280,7 +299,6 @@ export default function BuyTradeForm() {
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        {/* Broker Input with Autocomplete */}
         <div className="space-y-1 relative" ref={brokerWrapperRef}>
           <label className="block text-xs font-medium text-gray-400">Broker (optional)</label>
           <input
@@ -298,26 +316,20 @@ export default function BuyTradeForm() {
           {showBrokerSuggestions && filteredBrokers.length > 0 && (
             <ul className="absolute z-10 w-full mt-1 bg-zinc-900 border border-zinc-700 rounded shadow-lg max-h-48 overflow-auto">
               {filteredBrokers.map((b) => (
-                <li
-                  key={b}
-                  className="px-3 py-2 text-sm text-gray-300 hover:bg-zinc-800 hover:text-white cursor-pointer"
-                  onClick={() => handleSelectBroker(b)}
-                >
-                  {b}
-                </li>
+                <li key={b} className="px-3 py-2 text-sm text-gray-300 hover:bg-zinc-800 hover:text-white cursor-pointer" onClick={() => handleSelectBroker(b)}>{b}</li>
               ))}
             </ul>
           )}
         </div>
-
+        
+        {/* Fees (Formatted) */}
         <div className="space-y-1">
           <label className="block text-xs font-medium text-gray-400">Fees (optional)</label>
           <input
-            type="number"
-            step="any"
-            min="0"
+            type="text" // Changed to text
+            inputMode="decimal"
             value={fees}
-            onChange={(e) => setFees(e.target.value)}
+            onChange={(e) => setFees(formatInput(e.target.value))}
             className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
           />
         </div>
@@ -334,7 +346,6 @@ export default function BuyTradeForm() {
         />
       </div>
 
-      {/* Summary Block */}
       <div className="bg-zinc-800/50 border border-zinc-700 rounded p-3 text-sm space-y-1">
         <div className="flex justify-between text-gray-400">
           <span>Total Value:</span>
