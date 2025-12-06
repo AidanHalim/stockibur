@@ -370,16 +370,19 @@ export default function InventoryTable({ summaries }: Props) {
               <tr className="border-b border-zinc-700 bg-zinc-900 text-zinc-300">
                 <HeaderCell label="Ticker" sortKey="ticker" align="left" onClick={() => handleHeaderClick('ticker')} />
                 
-                {/* Toggleable Quantity Header with FIXED MIN-WIDTH to prevent shifting */}
+                {/* Toggleable Quantity Header - Stacked to save width */}
                 <th 
-                  className="text-right py-2 px-3 font-medium cursor-pointer hover:bg-zinc-800 select-none group"
+                  className="text-right py-2 px-3 font-medium cursor-pointer hover:bg-zinc-800 select-none group align-bottom"
                   onClick={() => setQtyUnit(prev => prev === 'shares' ? 'lots' : 'shares')}
                 >
-                  <div className="flex items-center justify-end gap-1 min-w-[140px]">
-                    {qtyUnit === 'shares' ? 'Remaining Shares' : 'Remaining Lots'}
-                    <svg className="w-3 h-3 text-zinc-500 group-hover:text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                    </svg>
+                  <div className="flex flex-col items-end">
+                    <span className="text-right font-medium">Remaining</span>
+                    <div className="flex items-center justify-end gap-1">
+                      <span>{qtyUnit === 'shares' ? 'Shares' : 'Lots'}</span>
+                      <svg className="w-3 h-3 text-zinc-500 group-hover:text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                      </svg>
+                    </div>
                   </div>
                 </th>
 
@@ -452,9 +455,11 @@ export default function InventoryTable({ summaries }: Props) {
                     <HeaderCell label="Buy Date" sortKey="buyDatetime" align="left" onClick={() => handleLotHeaderClick('buyDatetime')} />
                     <HeaderCell label="Broker" sortKey="broker" align="left" onClick={() => handleLotHeaderClick('broker')} />
                     <HeaderCell label="Buy Price" sortKey="buyPrice" onClick={() => handleLotHeaderClick('buyPrice')} />
+                    
                     {/* Updates Headers to reflect Unit */}
                     <HeaderCell label={qtyUnit === 'shares' ? "Original Qty" : "Original Lots"} sortKey="originalQuantity" onClick={() => handleLotHeaderClick('originalQuantity')} />
                     <HeaderCell label={qtyUnit === 'shares' ? "Remaining Qty" : "Remaining Lots"} sortKey="remainingQuantity" onClick={() => handleLotHeaderClick('remainingQuantity')} />
+                    
                     <th className="text-right py-2 px-3 font-medium">Unrealized PnL</th>
                   </tr>
                 </thead>
