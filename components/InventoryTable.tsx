@@ -58,7 +58,7 @@ export default function InventoryTable({ summaries }: Props) {
   const router = useRouter();
   
   // Use Global Unit Preference
-  const { unit, label } = useUnit();
+  const { unit, toDisplay, label } = useUnit();
 
   const [selected, setSelected] = useState<InventorySummary | null>(null);
   const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
@@ -123,6 +123,36 @@ export default function InventoryTable({ summaries }: Props) {
 
   const hasData = summaries && summaries.length > 0;
 
+  // --- NEW: Calculate Grand Totals ---
+  const grandTotals = useMemo(() => {
+    let invested = 0;
+    let marketValue = 0;
+    let pnl = 0;
+
+    for (const s of summaries) {
+      const ps = priceState[s.ticker];
+      
+      // Always add to invested (cost basis)
+      const rowInvested = s.totalRemaining * s.avgBuyPrice;
+      invested += rowInvested;
+
+      // Only add to MV/PnL if we have a valid current price
+      if (ps && ps.value) {
+        const curr = getRawValue(ps.value);
+        if (Number.isFinite(curr)) {
+          const rowMarketValue = s.totalRemaining * curr;
+          marketValue += rowMarketValue;
+          
+          if (s.avgBuyPrice > 0) {
+            pnl += (rowMarketValue - rowInvested);
+          }
+        }
+      }
+    }
+    return { invested, marketValue, pnl };
+  }, [summaries, priceState]);
+
+
   const handleSort = <T extends string>(
     key: T, 
     history: SortState<T>, 
@@ -131,14 +161,11 @@ export default function InventoryTable({ summaries }: Props) {
     const currentPrimary = history[0];
     if (currentPrimary && currentPrimary.key === key) {
       if (currentPrimary.dir === 'asc') {
-        // Toggle direction to desc
         setHistory([{ ...currentPrimary, dir: 'desc' }, ...history.slice(1)]);
       } else {
-        // Remove sort (back to none)
         setHistory(history.filter(h => h.key !== key));
       }
     } else {
-      // Add new primary (asc)
       const newHistory = [{ key, dir: 'asc' as SortDir }, ...history.filter(h => h.key !== key)];
       setHistory(newHistory.slice(0, 2));
     }
@@ -160,7 +187,6 @@ export default function InventoryTable({ summaries }: Props) {
     );
   };
 
-  // Helper values for sorting/display
   const getValues = (summary: InventorySummary) => {
     const ps = priceState[summary.ticker];
     const currentPrice = (ps && ps.value) ? getRawValue(ps.value) : 0;
@@ -221,7 +247,6 @@ export default function InventoryTable({ summaries }: Props) {
         } else if (key === 'buyDatetime') {
           cmp = new Date(valA).getTime() - new Date(valB).getTime();
         } else {
-          // Numbers
           cmp = Number(valA) - Number(valB);
         }
 
@@ -299,9 +324,7 @@ export default function InventoryTable({ summaries }: Props) {
 
   function computeRowValues(row: InventorySummary) {
     const ps = priceState[row.ticker];
-    
     const invested = row.totalRemaining * row.avgBuyPrice;
-    
     let marketValueText = '—';
     let pnlText = '—';
     let roiText: string | null = null;
@@ -316,23 +339,14 @@ export default function InventoryTable({ summaries }: Props) {
         if (row.avgBuyPrice > 0) {
           const pnl = marketVal - invested;
           pnlText = formatNumber(pnl, 2);
-          
           const roi = ((curr - row.avgBuyPrice) / row.avgBuyPrice) * 100;
           roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
-
           if (pnl > 0) className = 'text-green-500 font-semibold';
           else if (pnl < 0) className = 'text-red-500 font-semibold';
         }
       }
     }
-
-    return { 
-      investedText: formatNumber(invested, 2), 
-      marketValueText, 
-      pnlText, 
-      roiText, 
-      className 
-    };
+    return { investedText: formatNumber(invested, 2), marketValueText, pnlText, roiText, className };
   }
 
   function computeLotPnl(lot: InventoryLotForClient, ticker: string) {
@@ -371,12 +385,7 @@ export default function InventoryTable({ summaries }: Props) {
             <thead>
               <tr className="border-b border-zinc-700 bg-zinc-900 text-zinc-300">
                 <HeaderCell label="Ticker" sortKey="ticker" align="left" onClick={() => handleHeaderClick('ticker')} />
-                
-                {/* Updated Remaining Qty Header (Static, based on global preference) */}
-                <th className="text-right py-2 px-3 font-medium">
-                  Total Remaining {label}
-                </th>
-
+                <th className="text-right py-2 px-3 font-medium">Total Remaining {label}</th>
                 <th className="text-right py-2 px-3 font-medium">Avg Buy Price</th>
                 <HeaderCell label="Invested" sortKey="invested" onClick={() => handleHeaderClick('invested')} />
                 <th className="text-right py-2 px-3 font-medium">Current Price</th>
@@ -388,21 +397,12 @@ export default function InventoryTable({ summaries }: Props) {
               {sortedSummaries.map((row) => {
                 const ps = priceState[row.ticker];
                 const vals = computeRowValues(row);
-                // Adjust Quantity for display based on global unit
                 const displayQty = unit === 'lots' ? row.totalRemaining / 100 : row.totalRemaining;
 
                 return (
-                  <tr 
-                    key={row.ticker} 
-                    className="border-b border-zinc-800 last:border-0 hover:bg-zinc-900/50 transition-colors cursor-pointer"
-                    onClick={() => setSelected(row)}
-                  >
-                    <td className="py-2 px-3 font-mono text-zinc-200 font-medium hover:text-green-500">
-                      {row.ticker}
-                    </td>
-                    <td className="py-2 px-3 text-right text-zinc-300">
-                      {formatQuantity(displayQty)}
-                    </td>
+                  <tr key={row.ticker} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-900/50 transition-colors cursor-pointer" onClick={() => setSelected(row)}>
+                    <td className="py-2 px-3 font-mono text-zinc-200 font-medium hover:text-green-500">{row.ticker}</td>
+                    <td className="py-2 px-3 text-right text-zinc-300">{formatQuantity(displayQty)}</td>
                     <td className="py-2 px-3 text-right text-zinc-300">{formatNumber(row.avgBuyPrice, 2)}</td>
                     <td className="py-2 px-3 text-right text-zinc-300">{vals.investedText}</td>
                     <td className="py-2 px-3 text-right align-top" onClick={(e) => e.stopPropagation()}>
@@ -427,6 +427,18 @@ export default function InventoryTable({ summaries }: Props) {
                   </tr>
                 );
               })}
+              {/* Grand Totals Row */}
+              <tr className="bg-zinc-900/80 border-t-2 border-zinc-700 font-bold text-zinc-200">
+                <td className="py-3 px-3 text-left">Totals</td>
+                <td className="py-3 px-3 text-right">—</td>
+                <td className="py-3 px-3 text-right">—</td>
+                <td className="py-3 px-3 text-right">{formatNumber(grandTotals.invested, 2)}</td>
+                <td className="py-3 px-3 text-right">—</td>
+                <td className="py-3 px-3 text-right">{formatNumber(grandTotals.marketValue, 2)}</td>
+                <td className={`py-3 px-3 text-right ${grandTotals.pnl >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                  {formatNumber(grandTotals.pnl, 2)}
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -446,7 +458,6 @@ export default function InventoryTable({ summaries }: Props) {
                     <HeaderCell label="Buy Date" sortKey="buyDatetime" align="left" onClick={() => handleLotHeaderClick('buyDatetime')} />
                     <HeaderCell label="Broker" sortKey="broker" align="left" onClick={() => handleLotHeaderClick('broker')} />
                     <HeaderCell label="Buy Price" sortKey="buyPrice" onClick={() => handleLotHeaderClick('buyPrice')} />
-                    {/* Updates Headers to reflect Global Unit */}
                     <HeaderCell label={`Original ${label}`} sortKey="originalQuantity" onClick={() => handleLotHeaderClick('originalQuantity')} />
                     <HeaderCell label={`Remaining ${label}`} sortKey="remainingQuantity" onClick={() => handleLotHeaderClick('remainingQuantity')} />
                     <th className="text-right py-2 px-3 font-medium">Unrealized PnL</th>
