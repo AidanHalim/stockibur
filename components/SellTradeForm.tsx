@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatNumber } from '@/lib/format';
+import { useUnit } from '@/components/UnitContext'; // Import global context
 
 type OpenTicker = {
   ticker: string;
@@ -25,14 +26,16 @@ type OpenLotsResponse = { ok: boolean; ticker?: string; lots?: Lot[]; error?: st
 
 export default function SellTradeForm() {
   const router = useRouter();
+  
+  // Use Global Unit Preference
+  const { unit, toRaw, toDisplay, label } = useUnit();
 
   const [tickers, setTickers] = useState<OpenTicker[]>([]);
   const [selectedTicker, setSelectedTicker] = useState('');
   
-  // String state for inputs
-  const [quantity, setQuantity] = useState('');
-  const [unit, setUnit] = useState<'lots' | 'shares'>('lots'); 
-
+  // Inputs
+  // REMOVED: const [quantity, setQuantity] = useState(''); -> Quantity is now derived
+  
   const [price, setPrice] = useState('');
   const [date, setDate] = useState('');
   const [fees, setFees] = useState('');
@@ -41,6 +44,7 @@ export default function SellTradeForm() {
   const [openLots, setOpenLots] = useState<Lot[] | null>(null);
   const [maxSellQty, setMaxSellQty] = useState<number | null>(null);
   const [allocations, setAllocations] = useState<Record<string, string>>({});
+  const [allocationPrices, setAllocationPrices] = useState<Record<string, string>>({});
 
   const [loadingTickers, setLoadingTickers] = useState(false);
   const [loadingLots, setLoadingLots] = useState(false);
@@ -58,7 +62,7 @@ export default function SellTradeForm() {
     return parts.join('.');
   };
 
-  // CHANGE: Updated to handle undefined/null inputs safely
+  // Handle undefined/null inputs safely
   const getRawValue = (val: string | undefined | null) => {
     if (!val) return 0;
     return Number(val.replace(/,/g, ''));
@@ -70,25 +74,45 @@ export default function SellTradeForm() {
     setDate(localDate.toISOString().split('T')[0]);
   }, []);
 
+  // Sync allocation prices with main price
+  useEffect(() => {
+    if (openLots) {
+      const newPrices: Record<string, string> = {};
+      openLots.forEach(lot => {
+        newPrices[lot.buyTradeId] = price;
+      });
+      setAllocationPrices(newPrices);
+    }
+  }, [price, openLots]);
+
   // Derived values
-  const rawSellQty = getRawValue(quantity) || 0;
-  const sellShares = unit === 'lots' ? rawSellQty * 100 : rawSellQty;
-  const sellPriceNum = getRawValue(price) || 0;
-  const totalSaleValue = sellShares * sellPriceNum;
+  // CHANGED: Calculate rawSellQty from allocations instead of local state
+  const rawSellQty = Object.values(allocations).reduce((sum, val) => {
+    return sum + (getRawValue(val) || 0);
+  }, 0);
+
+  // Convert input to shares using global setting
+  const sellShares = toRaw(rawSellQty);
   
+  // Calculate Totals & PnL
   let totalProjectedPnL = 0;
   let totalCostBasis = 0;
+  let calculatedTotalSaleValue = 0;
 
   if (openLots) {
     for (const lot of openLots) {
       const rawAlloc = getRawValue(allocations[lot.buyTradeId]);
       const allocQty = Number(rawAlloc) || 0;
-      // Convert allocation input to shares based on unit
-      const allocShares = unit === 'lots' ? allocQty * 100 : allocQty;
+      const allocShares = toRaw(allocQty);
 
-      if (allocShares > 0 && sellPriceNum > 0) {
-        totalProjectedPnL += (sellPriceNum - lot.buyPrice) * allocShares;
+      // Determine price to use for this lot: 
+      const lotPriceRaw = price ? price : allocationPrices[lot.buyTradeId];
+      const lotPrice = getRawValue(lotPriceRaw);
+
+      if (allocShares > 0 && lotPrice > 0) {
+        totalProjectedPnL += (lotPrice - lot.buyPrice) * allocShares;
         totalCostBasis += lot.buyPrice * allocShares;
+        calculatedTotalSaleValue += lotPrice * allocShares;
       }
     }
   }
@@ -111,7 +135,6 @@ export default function SellTradeForm() {
     } catch (err) { console.error(err); }
   }
 
-  // ... (Load Tickers & Lots logic unchanged)
   useEffect(() => {
     async function load() {
       setLoadingTickers(true); setError(null);
@@ -127,7 +150,7 @@ export default function SellTradeForm() {
 
   useEffect(() => {
     async function loadLots() {
-      setOpenLots(null); setMaxSellQty(null); setAllocations({}); setAllocationError(null);
+      setOpenLots(null); setMaxSellQty(null); setAllocations({}); setAllocationError(null); setAllocationPrices({});
       if (!selectedTicker) return;
       setLoadingLots(true);
       try {
@@ -143,11 +166,14 @@ export default function SellTradeForm() {
     loadLots();
   }, [selectedTicker]);
 
-  useEffect(() => { validateAllocations(); }, [quantity, allocations, openLots, unit]);
+  useEffect(() => { validateAllocations(); }, [allocations, openLots, unit, price, allocationPrices]);
 
   function handleAllocationChange(buyTradeId: string, value: string) {
-    // Format allocation input as well
     setAllocations((prev) => ({ ...prev, [buyTradeId]: formatInput(value) }));
+  }
+
+  function handleAllocationPriceChange(buyTradeId: string, value: string) {
+    setAllocationPrices((prev) => ({ ...prev, [buyTradeId]: formatInput(value) }));
   }
 
   function validateAllocations() {
@@ -156,40 +182,35 @@ export default function SellTradeForm() {
 
     if (sellShares <= 0) return;
 
-    let totalAllocShares = 0;
-
     for (const lot of openLots) {
       const rawVal = allocations[lot.buyTradeId];
-      if (!rawVal) continue;
+      if (!rawVal) continue; // Skip unallocated rows
+      
       const rawNum = getRawValue(rawVal);
       if (Number.isNaN(rawNum) || rawNum < 0) {
         setAllocationError('Allocation quantities must be non-negative numbers.');
         return;
       }
       
-      const allocShares = unit === 'lots' ? rawNum * 100 : rawNum;
+      const allocShares = toRaw(rawNum);
       
       if (allocShares - lot.remainingQuantity > 0.000001) {
-        const remainingDisplay = unit === 'lots' ? lot.remainingQuantity / 100 : lot.remainingQuantity;
+        const remainingDisplay = toDisplay(lot.remainingQuantity);
         setAllocationError(
-          `Allocation for lot at ${new Date(lot.buyDatetime).toLocaleDateString(undefined, { timeZone: 'UTC' })} exceeds remaining (${remainingDisplay} ${unit}).`
+          `Allocation for lot at ${new Date(lot.buyDatetime).toLocaleDateString(undefined, { timeZone: 'UTC' })} exceeds remaining (${formatNumber(remainingDisplay, unit === 'lots' ? 2 : 0)} ${label}).`
         );
         return;
       }
-      totalAllocShares += allocShares;
-    }
 
-    if (totalAllocShares <= 0) {
-      setAllocationError('You must allocate the entire sell quantity across lots.');
-      return;
-    }
-
-    const diff = Math.abs(totalAllocShares - sellShares);
-    if (diff > 0.000001) {
-      const displayTotal = unit === 'lots' ? totalAllocShares / 100 : totalAllocShares;
-      const displayTarget = unit === 'lots' ? sellShares / 100 : sellShares;
-      setAllocationError(`Total allocated (${displayTotal}) must equal sell quantity (${displayTarget}).`);
-      return;
+      // Validate Price for this lot if allocated
+      if (allocShares > 0) {
+        const lotPriceVal = price ? price : allocationPrices[lot.buyTradeId];
+        const lotPriceNum = getRawValue(lotPriceVal);
+        if (Number.isNaN(lotPriceNum) || lotPriceNum <= 0) {
+           setAllocationError('Every allocated lot must have a valid sell price.');
+           return;
+        }
+      }
     }
 
     setAllocationError(null);
@@ -197,21 +218,23 @@ export default function SellTradeForm() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null); setSuccess(null);
+    setError(null); 
+    setSuccess(null);
 
-    if (!selectedTicker || !quantity || !price || !date) {
-      setError('Ticker, quantity, price, and date are required.');
+    if (!selectedTicker || !date) {
+      setError('Ticker and date are required.');
       return;
     }
 
-    if (sellShares <= 0 || Number.isNaN(sellPriceNum) || sellPriceNum <= 0) {
-      setError('Quantity and price must be positive numbers.');
+    // CHANGED: Use rawSellQty (derived) instead of quantity state
+    if (sellShares <= 0) {
+      setError(`Please allocate at least one lot.`);
       return;
     }
 
     if (maxSellQty != null && sellShares - maxSellQty > 0.000001) {
-      const displayMax = unit === 'lots' ? maxSellQty / 100 : maxSellQty;
-      setError(`Max sellable for ${selectedTicker} is ${displayMax} ${unit}.`);
+      const displayMax = toDisplay(maxSellQty);
+      setError(`Max sellable for ${selectedTicker} is ${formatNumber(displayMax, unit === 'lots' ? 2 : 0)} ${label}.`);
       return;
     }
 
@@ -220,49 +243,91 @@ export default function SellTradeForm() {
 
     if (!openLots || !openLots.length) { setError('No open lots to sell from.'); return; }
 
+    // --- NEW LOGIC: Group Allocations by Price ---
+    const groups: Record<number, { 
+      allocations: { buyTradeId: string; quantity: number }[],
+      totalQty: number
+    }> = {};
+
+    for (const lot of openLots) {
+       const rawAlloc = getRawValue(allocations[lot.buyTradeId]);
+       const allocQty = Number(rawAlloc) || 0;
+       const allocShares = toRaw(allocQty);
+
+       if (allocShares > 0) {
+         // Determine price for this lot
+         const lotPriceRaw = price ? price : allocationPrices[lot.buyTradeId];
+         const lotPrice = getRawValue(lotPriceRaw);
+
+         if (!groups[lotPrice]) {
+           groups[lotPrice] = { allocations: [], totalQty: 0 };
+         }
+         
+         groups[lotPrice].allocations.push({
+           buyTradeId: lot.buyTradeId,
+           quantity: allocShares
+         });
+         groups[lotPrice].totalQty += allocShares;
+       }
+    }
+
+    const totalFees = getRawValue(fees) || 0;
+    const totalSellShares = sellShares;
+
+    setSubmitting(true);
+
     try {
-      setSubmitting(true);
+      // Iterate over each price group and create separate trades
+      for (const [priceKey, group] of Object.entries(groups)) {
+        const groupPrice = Number(priceKey);
+        
+        // Calculate proportional fees for this group
+        let groupFees = 0;
+        if (totalFees > 0 && totalSellShares > 0) {
+          groupFees = (group.totalQty / totalSellShares) * totalFees;
+        }
 
-      const tradeRes = await fetch('/api/trades', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ticker: selectedTicker,
-          side: 'SELL',
-          quantity: sellShares,
-          price: sellPriceNum,
-          date: date,
-          fees: getRawValue(fees) || undefined,
-          notes: notes || undefined,
-        }),
-      });
-      const tradeData = await tradeRes.json();
-      if (!tradeRes.ok || !tradeData.ok) throw new Error(tradeData.error || 'Failed to create SELL trade');
+        // 1) Create SELL Trade for this group
+        const tradeRes = await fetch('/api/trades', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ticker: selectedTicker,
+            side: 'SELL',
+            quantity: group.totalQty,
+            price: groupPrice,
+            date: date,
+            fees: groupFees, // Proportional fees
+            notes: notes || undefined,
+          }),
+        });
+        const tradeData = await tradeRes.json();
+        if (!tradeRes.ok || !tradeData.ok) {
+           throw new Error(tradeData.error || `Failed to create SELL trade for price ${groupPrice}`);
+        }
 
-      const sellTradeId = tradeData.trade.id as string;
+        const sellTradeId = tradeData.trade.id as string;
 
-      const allocs = openLots
-        .map((lot) => {
-          const rawVal = getRawValue(allocations[lot.buyTradeId]);
-          if (!rawVal || rawVal <= 0) return null;
-          const allocShares = unit === 'lots' ? rawVal * 100 : rawVal;
-          return { buyTradeId: lot.buyTradeId, quantity: allocShares };
-        })
-        .filter(Boolean);
+        // 2) Allocate lots for this group
+        const allocRes = await fetch('/api/lot-matches', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sellTradeId,
+            allocations: group.allocations,
+          }),
+        });
+        const allocData = await allocRes.json();
+        if (!allocRes.ok || !allocData.ok) {
+           throw new Error(allocData.error || `Failed to allocate lots for trade ${sellTradeId}`);
+        }
+      }
 
-      if (!allocs.length) throw new Error('No valid allocations provided.');
-
-      const allocRes = await fetch('/api/lot-matches', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sellTradeId, allocations: allocs }),
-      });
-      const allocData = await allocRes.json();
-      if (!allocRes.ok || !allocData.ok) throw new Error(allocData.error || 'Failed to allocate.');
-
-      setSuccess('Sell trade added and allocated.');
+      setSuccess('Sell trades added and allocated successfully.');
+      
+      // Reset Form
       setSelectedTicker('');
-      setQuantity('');
+      // setQuantity(''); // Removed setQuantity
       setPrice('');
       const now = new Date();
       const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
@@ -272,6 +337,7 @@ export default function SellTradeForm() {
       setOpenLots(null);
       setMaxSellQty(null);
       setAllocations({});
+      setAllocationPrices({});
       setAllocationError(null);
 
       router.refresh();
@@ -297,24 +363,18 @@ export default function SellTradeForm() {
         </div>
 
         <div className="space-y-1">
-          <label className="block text-xs font-medium text-gray-400">Quantity</label>
-          <div className="flex">
-            <input 
-              type="text" 
-              inputMode="decimal"
-              value={quantity} 
-              onChange={(e) => setQuantity(formatInput(e.target.value))} 
-              className="w-full border border-r-0 border-zinc-700 rounded-l px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500" 
-            />
-            <select value={unit} onChange={(e) => setUnit(e.target.value as 'lots'|'shares')} className="bg-zinc-800 border border-zinc-700 text-white text-xs rounded-r px-2 focus:outline-none focus:border-red-500 cursor-pointer">
-              <option value="lots">Lots</option>
-              <option value="shares">Shares</option>
-            </select>
-          </div>
+          <label className="block text-xs font-medium text-gray-400">Total Quantity ({label})</label>
+          <input 
+            type="text" 
+            readOnly
+            value={formatInput(rawSellQty.toString())} 
+            className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-zinc-800 text-zinc-300 cursor-not-allowed focus:outline-none"
+            placeholder="0"
+          />
           {maxSellQty != null && selectedTicker && (
             <p className="mt-1 text-xs text-gray-500">
               Max: <span className="font-semibold text-gray-300">
-                {unit === 'lots' ? formatNumber(maxSellQty / 100, 2) : formatNumber(maxSellQty, 0)} {unit}
+                {formatNumber(toDisplay(maxSellQty), unit === 'lots' ? 2 : 0)} {label}
               </span>
             </p>
           )}
@@ -330,6 +390,7 @@ export default function SellTradeForm() {
             value={price} 
             onChange={(e) => setPrice(formatInput(e.target.value))} 
             className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500" 
+            placeholder="Leave empty to set per-lot"
           />
         </div>
         <div className="space-y-1">
@@ -354,46 +415,54 @@ export default function SellTradeForm() {
 
       <div className="mt-4 border-t border-zinc-800 pt-4">
         <h3 className="text-xs font-semibold mb-2 text-gray-300">
-          Allocate sell quantity ({unit})
+          Allocate sell quantity ({label})
         </h3>
         {allocationError && <p className="text-xs text-red-400 mb-2">{allocationError}</p>}
 
         {loadingLots ? <p className="text-xs text-gray-500">Loading lots…</p> : !openLots || !openLots.length ? <p className="text-xs text-gray-500">{selectedTicker ? 'No open lots.' : 'Select a ticker.'}</p> : (
-          <div className="overflow-x-auto text-xs border border-zinc-700 rounded">
+          <div className="overflow-x-auto max-h-60 overflow-y-auto text-xs border border-zinc-700 rounded">
             <table className="min-w-full border-collapse">
-              <thead>
-                <tr className="border-b border-zinc-700 bg-zinc-800 text-gray-300">
+              <thead className="sticky top-0 bg-zinc-800 z-10">
+                <tr className="border-b border-zinc-700 text-gray-300">
                   <th className="text-left py-2 px-3 font-medium">Buy Date</th>
                   <th className="text-left py-2 px-3 font-medium">Broker</th> 
                   <th className="text-right py-2 px-3 font-medium">Buy Price</th>
-                  <th className="text-right py-2 px-3 font-medium">Remaining ({unit})</th>
+                  <th className="text-right py-2 px-3 font-medium">Remaining ({label})</th>
                   <th className="text-right py-2 px-3 font-medium">Sell from this lot</th>
+                  <th className="text-right py-2 px-3 font-medium">Sell Price</th>
                   <th className="text-right py-2 px-3 font-medium">Est. PnL (ROI)</th>
                 </tr>
               </thead>
               <tbody>
                 {openLots.map((lot) => {
                    const rawAlloc = getRawValue(allocations[lot.buyTradeId]);
-                   const allocShares = unit === 'lots' ? rawAlloc * 100 : rawAlloc;
+                   const allocShares = toRaw(rawAlloc);
                    
+                   // Determine lot specific price
+                   // If main price is set, use it. Else use row input.
+                   const lotPriceVal = price ? price : allocationPrices[lot.buyTradeId];
+                   const lotPrice = getRawValue(lotPriceVal);
+
                    let estPnl = null;
                    let estRoi = null;
 
-                   if (allocShares > 0 && sellPriceNum > 0) {
-                     estPnl = (sellPriceNum - lot.buyPrice) * allocShares;
+                   if (allocShares > 0 && lotPrice > 0) {
+                     estPnl = (lotPrice - lot.buyPrice) * allocShares;
                      if (lot.buyPrice > 0) {
-                       estRoi = ((sellPriceNum - lot.buyPrice) / lot.buyPrice) * 100;
+                       estRoi = ((lotPrice - lot.buyPrice) / lot.buyPrice) * 100;
                      }
                    }
 
-                   const displayRemaining = unit === 'lots' ? lot.remainingQuantity / 100 : lot.remainingQuantity;
+                   const displayRemaining = toDisplay(lot.remainingQuantity);
 
                    return (
                     <tr key={lot.buyTradeId} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 transition-colors">
                       <td className="py-2 px-3 text-gray-300">{new Date(lot.buyDatetime).toLocaleDateString(undefined, { timeZone: 'UTC' })}</td>
                       <td className="py-2 px-3 text-gray-400 italic">{lot.broker || '—'}</td>
-                      <td className="py-2 px-3 text-right text-gray-300">{lot.buyPrice}</td>
-                      <td className="py-2 px-3 text-right text-gray-300">{formatNumber(displayRemaining, unit === 'lots' ? 2 : 0)}</td>
+                      <td className="py-2 px-3 text-right text-gray-300">{formatNumber(lot.buyPrice, 2)}</td>
+                      <td className="py-2 px-3 text-right text-gray-300">{formatNumber(displayRemaining, 0)}</td>
+                      
+                      {/* Quantity Input */}
                       <td className="py-2 px-3 text-right">
                         <input
                           type="text"
@@ -403,6 +472,20 @@ export default function SellTradeForm() {
                           className="w-20 border border-zinc-600 rounded px-1 py-0.5 text-xs bg-transparent text-white focus:outline-none focus:border-red-500 text-right"
                         />
                       </td>
+
+                      {/* Sell Price Input */}
+                      <td className="py-2 px-3 text-right">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={price ? price : (allocationPrices[lot.buyTradeId] ?? '')}
+                          onChange={(e) => handleAllocationPriceChange(lot.buyTradeId, e.target.value)}
+                          disabled={!!price} 
+                          className={`w-20 border border-zinc-600 rounded px-1 py-0.5 text-xs bg-transparent text-white focus:outline-none focus:border-red-500 text-right ${!!price ? 'opacity-50 cursor-not-allowed' : ''}`}
+                          placeholder="Price"
+                        />
+                      </td>
+
                       <td className="py-2 px-3 text-right font-medium">
                         {estPnl !== null ? (
                           <span className={estPnl >= 0 ? 'text-green-500' : 'text-red-500'}>
@@ -424,11 +507,10 @@ export default function SellTradeForm() {
         )}
       </div>
 
-      {/* Summary Block */}
       <div className="bg-zinc-800/50 border border-zinc-700 rounded p-3 text-sm space-y-1 mt-4">
         <div className="flex justify-between text-gray-400">
           <span>Total Proceeds:</span>
-          <span className="text-white font-medium">{formatNumber(totalSaleValue, 2)}</span>
+          <span className="text-white font-medium">{formatNumber(calculatedTotalSaleValue, 2)}</span>
         </div>
         <div className="flex justify-between text-gray-300 font-medium pt-2 border-t border-zinc-700">
           <span>Est. Realized PnL:</span>
@@ -439,7 +521,11 @@ export default function SellTradeForm() {
         </div>
       </div>
 
-      <button type="submit" disabled={submitting} className="w-full mt-2 px-4 py-2 text-sm rounded bg-red-600 text-white font-medium hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors">
+      <button
+        type="submit"
+        disabled={submitting}
+        className="w-full mt-2 px-4 py-2 text-sm rounded bg-red-600 text-white font-medium hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+      >
         {submitting ? 'Saving...' : 'Add Sell'}
       </button>
     </form>

@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatNumber, formatQuantity } from '@/lib/format';
 import EditTradeModal from './EditTradeModal';
+import { useUnit } from '@/components/UnitContext'; // Import global context
 
 export type InventoryLotForClient = {
   id: string;
@@ -55,11 +56,12 @@ type SortState<T> = { key: T; dir: SortDir }[];
 
 export default function InventoryTable({ summaries }: Props) {
   const router = useRouter();
+  
+  // Use Global Unit Preference
+  const { unit, label } = useUnit();
+
   const [selected, setSelected] = useState<InventorySummary | null>(null);
   const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
-
-  // Unit State for Quantity Display
-  const [qtyUnit, setQtyUnit] = useState<'shares' | 'lots'>('shares');
 
   // Sorting History Stacks
   const [sortHistory, setSortHistory] = useState<SortState<SortKey>>([
@@ -370,20 +372,9 @@ export default function InventoryTable({ summaries }: Props) {
               <tr className="border-b border-zinc-700 bg-zinc-900 text-zinc-300">
                 <HeaderCell label="Ticker" sortKey="ticker" align="left" onClick={() => handleHeaderClick('ticker')} />
                 
-                {/* Toggleable Quantity Header - Stacked to save width */}
-                <th 
-                  className="text-right py-2 px-3 font-medium cursor-pointer hover:bg-zinc-800 select-none group align-bottom"
-                  onClick={() => setQtyUnit(prev => prev === 'shares' ? 'lots' : 'shares')}
-                >
-                  <div className="flex flex-col items-end">
-                    <span className="text-right font-medium">Remaining</span>
-                    <div className="flex items-center justify-end gap-1">
-                      <span>{qtyUnit === 'shares' ? 'Shares' : 'Lots'}</span>
-                      <svg className="w-3 h-3 text-zinc-500 group-hover:text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                      </svg>
-                    </div>
-                  </div>
+                {/* Updated Remaining Qty Header (Static, based on global preference) */}
+                <th className="text-right py-2 px-3 font-medium">
+                  Total Remaining {label}
                 </th>
 
                 <th className="text-right py-2 px-3 font-medium">Avg Buy Price</th>
@@ -397,8 +388,8 @@ export default function InventoryTable({ summaries }: Props) {
               {sortedSummaries.map((row) => {
                 const ps = priceState[row.ticker];
                 const vals = computeRowValues(row);
-                // Adjust Quantity for display
-                const displayQty = qtyUnit === 'lots' ? row.totalRemaining / 100 : row.totalRemaining;
+                // Adjust Quantity for display based on global unit
+                const displayQty = unit === 'lots' ? row.totalRemaining / 100 : row.totalRemaining;
 
                 return (
                   <tr 
@@ -455,19 +446,17 @@ export default function InventoryTable({ summaries }: Props) {
                     <HeaderCell label="Buy Date" sortKey="buyDatetime" align="left" onClick={() => handleLotHeaderClick('buyDatetime')} />
                     <HeaderCell label="Broker" sortKey="broker" align="left" onClick={() => handleLotHeaderClick('broker')} />
                     <HeaderCell label="Buy Price" sortKey="buyPrice" onClick={() => handleLotHeaderClick('buyPrice')} />
-                    
-                    {/* Updates Headers to reflect Unit */}
-                    <HeaderCell label={qtyUnit === 'shares' ? "Original Qty" : "Original Lots"} sortKey="originalQuantity" onClick={() => handleLotHeaderClick('originalQuantity')} />
-                    <HeaderCell label={qtyUnit === 'shares' ? "Remaining Qty" : "Remaining Lots"} sortKey="remainingQuantity" onClick={() => handleLotHeaderClick('remainingQuantity')} />
-                    
+                    {/* Updates Headers to reflect Global Unit */}
+                    <HeaderCell label={`Original ${label}`} sortKey="originalQuantity" onClick={() => handleLotHeaderClick('originalQuantity')} />
+                    <HeaderCell label={`Remaining ${label}`} sortKey="remainingQuantity" onClick={() => handleLotHeaderClick('remainingQuantity')} />
                     <th className="text-right py-2 px-3 font-medium">Unrealized PnL</th>
                   </tr>
                 </thead>
                 <tbody>
                   {sortedLots.map((lot, idx) => {
                     const pnlInfo = computeLotPnl(lot, selected.ticker);
-                    const displayOriginal = qtyUnit === 'lots' ? lot.originalQuantity / 100 : lot.originalQuantity;
-                    const displayRemaining = qtyUnit === 'lots' ? lot.remainingQuantity / 100 : lot.remainingQuantity;
+                    const displayOriginal = unit === 'lots' ? lot.originalQuantity / 100 : lot.originalQuantity;
+                    const displayRemaining = unit === 'lots' ? lot.remainingQuantity / 100 : lot.remainingQuantity;
 
                     return (
                       <tr key={idx} onClick={() => handleEdit(lot.id)} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800 cursor-pointer transition-colors" title="Click to edit this Buy trade">

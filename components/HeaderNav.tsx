@@ -32,18 +32,20 @@ export default function HeaderNav() {
   }
 
   return (
-    // CHANGE: Reduced padding on mobile (px-3) and added overflow handling
     <div className="max-w-5xl mx-auto px-3 sm:px-4 py-3 flex items-center justify-between gap-3">
-      {/* CHANGE: Added shrink-0 to prevent logo from squishing */}
-      <Link href="/" className="text-sm font-bold text-white tracking-wide shrink-0">
-        LOT TRACKER
+      {/* CHANGE: Replaced text with Icon sized to header (h-8 = 32px) */}
+      <Link href="/" className="shrink-0 flex items-center">
+        <img 
+          src="/icon.png" 
+          alt="Lot Tracker" 
+          className="h-8 w-auto rounded-md" // Added rounded-md for polish
+        />
       </Link>
 
       {!isAuthRoute && (
-        // CHANGE: Use flex-1 and min-w-0 to allow this container to shrink within the parent
         <div className="flex items-center gap-3 sm:gap-6 flex-1 justify-end min-w-0">
-          {/* CHANGE: Added overflow-x-auto to allow links to scroll on small screens instead of breaking layout */}
-          <nav className="flex items-center gap-4 sm:gap-6 text-xs sm:text-sm overflow-x-auto whitespace-nowrap no-scrollbar mask-linear pr-1">
+          {/* CHANGE: Increased text size to text-sm sm:text-base */}
+          <nav className="flex items-center gap-4 sm:gap-6 text-sm sm:text-base overflow-x-auto whitespace-nowrap no-scrollbar mask-linear pr-1">
             <NavLink href="/dashboard" pathname={pathname}>
               Dashboard
             </NavLink>
@@ -58,7 +60,6 @@ export default function HeaderNav() {
             </NavLink>
           </nav>
 
-          {/* CHANGE: Added shrink-0 so logout button never collapses */}
           <button
             type="button"
             onClick={handleLogout}

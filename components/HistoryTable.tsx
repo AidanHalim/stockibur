@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatNumber, formatQuantity } from '@/lib/format';
 import EditTradeModal from './EditTradeModal';
+import { useUnit } from '@/components/UnitContext'; // Import global context
 
 type Trade = {
   id: string;
@@ -21,30 +22,40 @@ type Props = {
   trades: Trade[];
 };
 
+// Sort Types
 type SortDir = 'asc' | 'desc';
 type SortKey = 'datetime' | 'ticker' | 'side' | 'broker' | 'quantity' | 'price' | 'fees';
-type SortState<T> = { key: T; dir: SortDir }[];
+type SortState = { key: SortKey; dir: SortDir }[];
 
 export default function HistoryTable({ trades }: Props) {
   const router = useRouter();
+  
+  // Use Global Unit Preference
+  const { toDisplay, label } = useUnit();
+
   const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
   const [tradeToDelete, setTradeToDelete] = useState<Trade | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const [sortHistory, setSortHistory] = useState<SortState<SortKey>>([
+  // Sorting State
+  const [sortHistory, setSortHistory] = useState<SortState>([
     { key: 'datetime', dir: 'desc' }
   ]);
 
+  // FIXED: Simplified handler that uses state directly (no need for 3 args)
   const handleSort = (key: SortKey) => {
     const currentPrimary = sortHistory[0];
     if (currentPrimary && currentPrimary.key === key) {
       if (currentPrimary.dir === 'asc') {
+        // Toggle direction to desc
         setSortHistory([{ ...currentPrimary, dir: 'desc' }, ...sortHistory.slice(1)]);
       } else {
+        // Remove sort (back to default)
         setSortHistory(sortHistory.filter(h => h.key !== key));
       }
     } else {
+      // Add new primary (asc)
       const newHistory = [{ key, dir: 'asc' as SortDir }, ...sortHistory.filter(h => h.key !== key)];
       setSortHistory(newHistory.slice(0, 2));
     }
@@ -55,6 +66,7 @@ export default function HistoryTable({ trades }: Props) {
     const isActive = index !== -1;
     const direction = isActive ? sortHistory[index].dir : 'asc';
     
+    // Always render space for the indicator to prevent layout shift
     return (
       <span className={`ml-1 inline-block w-4 text-center text-[10px] ${isActive ? (index === 0 ? 'text-zinc-200' : 'text-zinc-500') : 'invisible'}`}>
         {direction === 'asc' ? '▲' : '▼'}
@@ -64,7 +76,10 @@ export default function HistoryTable({ trades }: Props) {
   };
 
   const HeaderCell = ({ label, sortKey, align = 'right' }: { label: string, sortKey: SortKey, align?: 'left'|'center'|'right' }) => (
-    <th className={`py-3 px-4 font-medium cursor-pointer hover:bg-zinc-800 select-none ${align === 'left' ? 'text-left' : align === 'center' ? 'text-center' : 'text-right'}`} onClick={() => handleSort(sortKey)}>
+    <th 
+      className={`py-3 px-4 font-medium cursor-pointer hover:bg-zinc-800 select-none ${align === 'left' ? 'text-left' : align === 'center' ? 'text-center' : 'text-right'}`} 
+      onClick={() => handleSort(sortKey)}
+    >
       <div className={`flex items-center gap-1 ${align === 'left' ? 'justify-start' : align === 'center' ? 'justify-center' : 'justify-end'}`}>
         {label}
         {renderSortIndicator(sortKey)}
@@ -72,6 +87,7 @@ export default function HistoryTable({ trades }: Props) {
     </th>
   );
 
+  // Sorted Data
   const sortedTrades = useMemo(() => {
     const data = [...trades];
     if (sortHistory.length === 0) return data; 
@@ -83,13 +99,16 @@ export default function HistoryTable({ trades }: Props) {
         let cmp = 0;
 
         if (key === 'ticker' || key === 'side' || key === 'broker') {
-          valA = valA || ''; valB = valB || '';
+          valA = valA || '';
+          valB = valB || '';
           cmp = valA.localeCompare(valB);
         } else if (key === 'datetime') {
           cmp = valA.getTime() - valB.getTime();
         } else {
+          // Numbers (quantity, price, fees)
           cmp = (valA || 0) - (valB || 0);
         }
+
         if (cmp !== 0) return dir === 'asc' ? cmp : -cmp;
       }
       return 0;
@@ -98,11 +117,20 @@ export default function HistoryTable({ trades }: Props) {
 
   async function confirmDelete() {
     if (!tradeToDelete) return;
+    
     setIsDeleting(true);
+
     try {
-      const res = await fetch(`/api/trades/${tradeToDelete.id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/trades/${tradeToDelete.id}`, {
+        method: 'DELETE',
+      });
+      
       const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Failed to delete trade');
+      
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Failed to delete trade');
+      }
+
       router.refresh();
       setTradeToDelete(null);
     } catch (err: any) {
@@ -115,8 +143,11 @@ export default function HistoryTable({ trades }: Props) {
 
   function handleSwitch(targetId: string) {
     const target = trades.find(t => t.id === targetId);
-    if (target) setEditingTrade(target);
-    else alert("Could not find the related trade in the current history view.");
+    if (target) {
+      setEditingTrade(target);
+    } else {
+      alert("Could not find the related trade in the current history view.");
+    }
   }
 
   return (
@@ -129,7 +160,8 @@ export default function HistoryTable({ trades }: Props) {
               <HeaderCell label="Ticker" sortKey="ticker" align="left" />
               <HeaderCell label="Side" sortKey="side" align="center" />
               <HeaderCell label="Broker" sortKey="broker" align="left" />
-              <HeaderCell label="Quantity" sortKey="quantity" />
+              {/* Updated Header with Unit Label */}
+              <HeaderCell label={`Quantity (${label})`} sortKey="quantity" />
               <HeaderCell label="Price" sortKey="price" />
               <HeaderCell label="Fees" sortKey="fees" />
               <th className="text-left py-3 px-4 font-medium">Notes</th>
@@ -138,46 +170,154 @@ export default function HistoryTable({ trades }: Props) {
           </thead>
           <tbody>
             {sortedTrades.map((trade) => (
-              <tr key={trade.id} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-900/50 transition-colors group">
-                <td className="py-3 px-4 text-zinc-400 whitespace-nowrap">{trade.datetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}</td>
-                <td className="py-3 px-4 text-zinc-200 font-mono font-medium">{trade.ticker}</td>
-                <td className="py-3 px-4 text-center"><span className={`px-2 py-0.5 rounded text-xs font-medium ${trade.side === 'BUY' ? 'bg-green-900/30 text-green-400 border border-green-900' : 'bg-red-900/30 text-red-400 border border-red-900'}`}>{trade.side}</span></td>
-                <td className="py-3 px-4 text-zinc-400 italic">{trade.broker || '—'}</td>
-                <td className="py-3 px-4 text-right text-zinc-300">{formatQuantity(trade.quantity)}</td>
-                <td className="py-3 px-4 text-right text-zinc-300">{formatNumber(trade.price, 2)}</td>
-                <td className="py-3 px-4 text-right text-zinc-500">{trade.fees ? formatNumber(trade.fees, 2) : '—'}</td>
-                <td className="py-3 px-4 text-zinc-500 italic max-w-xs truncate">{trade.notes || '—'}</td>
+              <tr
+                key={trade.id}
+                className="border-b border-zinc-800 last:border-0 hover:bg-zinc-900/50 transition-colors group"
+              >
+                <td className="py-3 px-4 text-zinc-400 whitespace-nowrap">
+                  {trade.datetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}
+                </td>
+                <td className="py-3 px-4 text-zinc-200 font-mono font-medium">
+                  {trade.ticker}
+                </td>
+                <td className="py-3 px-4 text-center">
+                  <span
+                    className={`px-2 py-0.5 rounded text-xs font-medium ${
+                      trade.side === 'BUY'
+                        ? 'bg-green-900/30 text-green-400 border border-green-900'
+                        : 'bg-red-900/30 text-red-400 border border-red-900'
+                    }`}
+                  >
+                    {trade.side}
+                  </span>
+                </td>
+                <td className="py-3 px-4 text-zinc-400 italic">
+                  {trade.broker || '—'}
+                </td>
+                {/* Updated Cell with Unit Conversion */}
+                <td className="py-3 px-4 text-right text-zinc-300">
+                  {formatQuantity(toDisplay(trade.quantity))}
+                </td>
+                <td className="py-3 px-4 text-right text-zinc-300">
+                  {formatNumber(trade.price, 2)}
+                </td>
+                <td className="py-3 px-4 text-right text-zinc-500">
+                  {trade.fees ? formatNumber(trade.fees, 2) : '—'}
+                </td>
+                <td className="py-3 px-4 text-zinc-500 italic max-w-xs truncate">
+                  {trade.notes || '—'}
+                </td>
                 <td className="py-3 px-4 text-right">
                   <div className="flex justify-end gap-2">
-                    <button onClick={() => setEditingTrade(trade)} className="text-xs text-blue-400 hover:text-blue-300">Edit</button>
+                    <button
+                      onClick={() => setEditingTrade(trade)}
+                      className="text-xs text-blue-400 hover:text-blue-300"
+                    >
+                      Edit
+                    </button>
                     <span className="text-zinc-600">|</span>
-                    <button onClick={() => setTradeToDelete(trade)} className="text-xs text-red-500 hover:text-red-400 disabled:opacity-50">Delete</button>
+                    <button
+                      onClick={() => setTradeToDelete(trade)}
+                      className="text-xs text-red-500 hover:text-red-400 disabled:opacity-50"
+                    >
+                      Delete
+                    </button>
                   </div>
                 </td>
               </tr>
             ))}
-            {trades.length === 0 && <tr><td colSpan={9} className="py-8 text-center text-zinc-500">No trades recorded yet.</td></tr>}
+            {trades.length === 0 && (
+              <tr>
+                <td colSpan={9} className="py-8 text-center text-zinc-500">
+                  No trades recorded yet.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
 
-      {editingTrade && <EditTradeModal trade={editingTrade} onClose={() => setEditingTrade(null)} onSwitch={handleSwitch} />}
-      
+      {/* Edit Modal */}
+      {editingTrade && (
+        <EditTradeModal 
+          trade={editingTrade} 
+          onClose={() => setEditingTrade(null)}
+          onSwitch={handleSwitch} 
+        />
+      )}
+
+      {/* Delete Confirmation Modal */}
       {tradeToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setTradeToDelete(null)}>
-          <div className="bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
+        <div 
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+          onClick={() => setTradeToDelete(null)}
+        >
+          <div 
+            className="bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl w-full max-w-sm p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
             <h3 className="text-lg font-semibold text-white mb-2">Confirm Deletion</h3>
-            <p className="text-zinc-400 text-sm mb-6 leading-relaxed">Are you sure you want to delete this <span className={tradeToDelete.side === 'BUY' ? 'text-green-400 mx-1 font-medium' : 'text-red-400 mx-1 font-medium'}>{tradeToDelete.side}</span> trade for <span className="text-white font-mono mx-1">{tradeToDelete.ticker}</span>?<br /><span className="text-red-400 text-xs mt-2 block">This action cannot be undone.</span></p>
-            <div className="flex justify-end gap-3"><button onClick={() => setTradeToDelete(null)} className="px-4 py-2 rounded text-sm font-medium text-zinc-300 hover:text-white hover:bg-zinc-800 transition-colors border border-transparent hover:border-zinc-700">Cancel</button><button onClick={confirmDelete} disabled={isDeleting} className="px-4 py-2 rounded text-sm font-medium bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">{isDeleting ? 'Deleting...' : 'Delete'}</button></div>
+            <p className="text-zinc-400 text-sm mb-6 leading-relaxed">
+              Are you sure you want to delete this 
+              <span className={tradeToDelete.side === 'BUY' ? 'text-green-400 mx-1 font-medium' : 'text-red-400 mx-1 font-medium'}>
+                {tradeToDelete.side}
+              </span>
+              trade for <span className="text-white font-mono mx-1">{tradeToDelete.ticker}</span>?
+              <br />
+              <span className="text-red-400 text-xs mt-2 block">This action cannot be undone.</span>
+            </p>
+            
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setTradeToDelete(null)}
+                className="px-4 py-2 rounded text-sm font-medium text-zinc-300 hover:text-white hover:bg-zinc-800 transition-colors border border-transparent hover:border-zinc-700"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmDelete}
+                disabled={isDeleting}
+                className="px-4 py-2 rounded text-sm font-medium bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                {isDeleting ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
           </div>
         </div>
       )}
 
+      {/* Error Modal */}
       {deleteError && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setDeleteError(null)}>
-          <div className="bg-zinc-900 border border-red-900/50 rounded-lg shadow-2xl w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-start gap-3 mb-4"><div className="p-2 bg-red-900/20 rounded-full shrink-0"><svg className="w-5 h-5 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg></div><div><h3 className="text-lg font-semibold text-white leading-tight">Deletion Failed</h3><p className="text-zinc-400 text-sm mt-2 leading-relaxed">{deleteError}</p></div></div>
-            <div className="flex justify-end"><button onClick={() => setDeleteError(null)} className="px-4 py-2 rounded text-sm font-medium bg-zinc-800 text-white hover:bg-zinc-700 transition-colors border border-zinc-700">Close</button></div>
+        <div 
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+          onClick={() => setDeleteError(null)}
+        >
+          <div 
+            className="bg-zinc-900 border border-red-900/50 rounded-lg shadow-2xl w-full max-w-sm p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3 mb-4">
+              <div className="p-2 bg-red-900/20 rounded-full shrink-0">
+                <svg className="w-5 h-5 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-white leading-tight">Deletion Failed</h3>
+                <p className="text-zinc-400 text-sm mt-2 leading-relaxed">
+                  {deleteError}
+                </p>
+              </div>
+            </div>
+            
+            <div className="flex justify-end">
+              <button
+                onClick={() => setDeleteError(null)}
+                className="px-4 py-2 rounded text-sm font-medium bg-zinc-800 text-white hover:bg-zinc-700 transition-colors border border-zinc-700"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

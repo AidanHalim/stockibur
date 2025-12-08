@@ -4,6 +4,7 @@ import { useMemo, useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatNumber, formatQuantity } from '@/lib/format';
 import EditTradeModal from './EditTradeModal';
+import { useUnit } from '@/components/UnitContext'; // Import global context
 
 type RealizedTrade = {
   sellTradeId: string; 
@@ -52,6 +53,10 @@ type SortState<T> = { key: T; dir: SortDir }[];
 
 export default function PnLAnalytics({ data }: Props) {
   const router = useRouter();
+  
+  // Use Global Unit Preference
+  const { toDisplay, label } = useUnit();
+
   const [timeframe, setTimeframe] = useState<Timeframe>('monthly');
   const [selectedBucket, setSelectedBucket] = useState<Bucket | null>(null);
   const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
@@ -88,15 +93,9 @@ export default function PnLAnalytics({ data }: Props) {
 
   const renderSortIndicator = <T extends string>(history: SortState<T>, targetKey: T) => {
     const index = history.findIndex(h => h.key === targetKey);
-    const isActive = index !== -1;
-    const direction = isActive ? history[index].dir : 'asc';
-    
-    return (
-      <span className={`ml-1 inline-block w-4 text-center text-[10px] ${isActive ? (index === 0 ? 'text-zinc-200' : 'text-zinc-500') : 'invisible'}`}>
-        {direction === 'asc' ? '▲' : '▼'}
-        {index > 0 && <sup className="ml-0.5">{index + 1}</sup>}
-      </span>
-    );
+    if (index === -1) return null;
+    const dirArrow = history[index].dir === 'asc' ? '▲' : '▼';
+    return <span className={`ml-1 text-[10px] ${index === 0 ? 'text-zinc-200' : 'text-zinc-600'}`}>{dirArrow}{index > 0 && <sup className="ml-0.5">{index + 1}</sup>}</span>;
   };
 
   const HeaderCell = ({ label, sortKey, align = 'right', onClick }: { label: string, sortKey: string, align?: 'left'|'right', onClick: () => void }) => (
@@ -148,6 +147,7 @@ export default function PnLAnalytics({ data }: Props) {
         } else if (key === 'buyDatetime' || key === 'sellDatetime') {
           cmp = new Date(valA).getTime() - new Date(valB).getTime();
         } else {
+          // Numbers
           cmp = Number(valA) - Number(valB);
         }
 
@@ -243,9 +243,10 @@ export default function PnLAnalytics({ data }: Props) {
                     <tr className="border-b border-zinc-700 text-gray-300">
                       <HeaderCell label="Ticker" sortKey="ticker" align="left" onClick={() => handleTradeSort('ticker')} />
                       <HeaderCell label="Buy Date" sortKey="buyDatetime" align="left" onClick={() => handleTradeSort('buyDatetime')} />
-                      <HeaderCell label="Broker" sortKey="broker" align="left" onClick={() => handleTradeSort('broker')} />
+                      <HeaderCell label="Broker" sortKey="broker" align="left" onClick={() => handleTradeSort('broker')} /> 
                       <HeaderCell label="Sell Date" sortKey="sellDatetime" align="left" onClick={() => handleTradeSort('sellDatetime')} />
-                      <HeaderCell label="Qty" sortKey="quantity" onClick={() => handleTradeSort('quantity')} />
+                      {/* UPDATED HEADER with Dynamic Label */}
+                      <HeaderCell label={`Qty (${label})`} sortKey="quantity" onClick={() => handleTradeSort('quantity')} />
                       <HeaderCell label="Buy Price" sortKey="buyPrice" onClick={() => handleTradeSort('buyPrice')} />
                       <HeaderCell label="Sell Price" sortKey="sellPrice" onClick={() => handleTradeSort('sellPrice')} />
                       <HeaderCell label="PnL" sortKey="pnl" onClick={() => handleTradeSort('pnl')} />
@@ -258,7 +259,8 @@ export default function PnLAnalytics({ data }: Props) {
                         <td className="py-2 px-3 text-gray-400">{new Date(t.buyDatetime).toLocaleDateString('en-UK')}</td>
                         <td className="py-2 px-3 text-gray-400 italic">{t.broker || '—'}</td>
                         <td className="py-2 px-3 text-gray-400">{new Date(t.sellDatetime).toLocaleDateString('en-UK')}</td>
-                        <td className="py-2 px-3 text-right text-gray-300">{formatQuantity(t.quantity)}</td>
+                        {/* UPDATED CELL using toDisplay() */}
+                        <td className="py-2 px-3 text-right text-gray-300">{formatQuantity(toDisplay(t.quantity))}</td>
                         <td className="py-2 px-3 text-right text-gray-300">{formatNumber(t.buyPrice, 2)}</td>
                         <td className="py-2 px-3 text-right text-gray-300">{formatNumber(t.sellPrice, 2)}</td>
                         <td className="py-2 px-3 text-right"><span className={t.pnl > 0 ? 'text-green-500 font-medium' : t.pnl < 0 ? 'text-red-500 font-medium' : 'text-gray-400'}>{formatNumber(t.pnl, 2)}</span></td>

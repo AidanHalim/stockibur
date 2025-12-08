@@ -1,19 +1,19 @@
 'use client';
 
 import { useState } from 'react';
+import { useUnit } from '@/components/UnitContext'; // Import hook
 
 type Props = {
   initialUsername: string;
 };
 
 export default function SettingsClient({ initialUsername }: Props) {
-  // ---- username state ----
+  // ... existing username/password state ...
   const [username, setUsername] = useState(initialUsername);
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [usernameSuccess, setUsernameSuccess] = useState<string | null>(null);
   const [usernameLoading, setUsernameLoading] = useState(false);
 
-  // ---- password state ----
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -21,10 +21,13 @@ export default function SettingsClient({ initialUsername }: Props) {
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
   const [passwordLoading, setPasswordLoading] = useState(false);
 
-  // ---- export state ----
   const [csvLoading, setCsvLoading] = useState(false);
   const [excelLoading, setExcelLoading] = useState(false);
 
+  // USE GLOBAL UNIT CONTEXT
+  const { unit, setUnit } = useUnit();
+
+  // ... existing handlers (handleUsernameSubmit, handlePasswordSubmit, Exports) ...
   async function handleUsernameSubmit(e: React.FormEvent) {
     e.preventDefault();
     setUsernameError(null);
@@ -104,9 +107,41 @@ export default function SettingsClient({ initialUsername }: Props) {
     setTimeout(() => setExcelLoading(false), 2000);
   };
 
+
   return (
     <div className="space-y-8 text-sm">
-      {/* Change username */}
+      {/* Display Preferences */}
+      <div className="space-y-3">
+        <h2 className="text-lg font-medium text-white">Display Preferences</h2>
+        <div className="p-4 rounded-lg bg-zinc-800/50 border border-zinc-700 flex items-center justify-between">
+          <div>
+            <h3 className="text-white font-medium">Quantity Unit</h3>
+            <p className="text-zinc-400 text-xs">Choose how stock quantities are displayed.</p>
+          </div>
+          <div className="flex bg-zinc-900 rounded-lg p-1 border border-zinc-700">
+            <button
+              onClick={() => setUnit('lots')}
+              className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all ${
+                unit === 'lots' ? 'bg-zinc-700 text-white' : 'text-zinc-500 hover:text-zinc-300'
+              }`}
+            >
+              Lots
+            </button>
+            <button
+              onClick={() => setUnit('shares')}
+              className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all ${
+                unit === 'shares' ? 'bg-zinc-700 text-white' : 'text-zinc-500 hover:text-zinc-300'
+              }`}
+            >
+              Shares
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <hr className="border-zinc-800" />
+
+      {/* ... Existing Username/Password sections ... */}
       <div className="space-y-3">
         <h2 className="text-lg font-medium text-white">Change username</h2>
 
@@ -149,7 +184,6 @@ export default function SettingsClient({ initialUsername }: Props) {
 
       <hr className="border-zinc-800" />
 
-      {/* Change password */}
       <div className="space-y-3">
         <h2 className="text-lg font-medium text-white">Change password</h2>
 
