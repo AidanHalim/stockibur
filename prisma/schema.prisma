@@ -12,6 +12,7 @@ model User {
   email        String  @unique
   passwordHash String
   preferredUnit String  @default("lots")
+  showDecimals  Boolean @default(false)
 
   trades       Trade[]
   tickerPrices TickerPrice[]

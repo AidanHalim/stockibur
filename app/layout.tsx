@@ -1,7 +1,7 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import HeaderNav from '@/components/HeaderNav';
-import { UnitProvider } from '@/components/UnitContext'; // Import Provider
+import { UnitProvider } from '@/components/UnitContext';
 import { getCurrentUserId } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 
@@ -19,36 +19,35 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({
-  children,
-}: {
+                                           children,
+                                         }: {
   children: React.ReactNode;
 }) {
-  // Fetch user preference on the server
   const userId = await getCurrentUserId();
   let preferredUnit = 'lots';
-  
+  let showDecimals = false; // Default to false (0 decimals)
+
   if (userId) {
-    const user = await prisma.user.findUnique({ 
-      where: { id: userId }, 
-      select: { preferredUnit: true } 
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { preferredUnit: true, showDecimals: true }
     });
-    if (user?.preferredUnit) {
+    if (user) {
       preferredUnit = user.preferredUnit;
+      showDecimals = user.showDecimals;
     }
   }
 
   return (
-    <html lang="en">
+      <html lang="en">
       <body className="bg-black text-zinc-200 antialiased min-h-screen flex flex-col">
-        {/* Wrap content in UnitProvider */}
-        <UnitProvider initialUnit={preferredUnit}>
-          <header className="border-b border-zinc-800 bg-black/50 backdrop-blur-sm sticky top-0 z-30">
-            <HeaderNav />
-          </header>
-
-          <main className="flex-1">{children}</main>
-        </UnitProvider>
+      <UnitProvider initialUnit={preferredUnit} initialShowDecimals={showDecimals}>
+        <header className="border-b border-zinc-800 bg-black/50 backdrop-blur-sm sticky top-0 z-30">
+          <HeaderNav />
+        </header>
+        <main className="flex-1">{children}</main>
+      </UnitProvider>
       </body>
-    </html>
+      </html>
   );
 }
