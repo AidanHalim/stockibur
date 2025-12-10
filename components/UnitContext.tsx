@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 
 type Unit = 'lots' | 'shares';
@@ -8,24 +8,29 @@ type Unit = 'lots' | 'shares';
 type UnitContextType = {
   unit: Unit;
   setUnit: (u: Unit) => Promise<void>;
-  // Helper to convert raw database shares -> display number
   toDisplay: (rawShares: number) => number;
-  // Helper to convert input number -> raw database shares
   toRaw: (inputNum: number) => number;
-  label: string; // "Lots" or "Shares"
+  label: string;
+  // NEW: Decimal settings
+  showDecimals: boolean;
+  setShowDecimals: (show: boolean) => Promise<void>;
+  decimals: number; // 0 or 2, helper for formatNumber
 };
 
 const UnitContext = createContext<UnitContextType | undefined>(undefined);
 
-export function UnitProvider({ 
-  children, 
-  initialUnit 
-}: { 
-  children: ReactNode; 
-  initialUnit: string 
+export function UnitProvider({
+                               children,
+                               initialUnit,
+                               initialShowDecimals
+                             }: {
+  children: ReactNode;
+  initialUnit: string;
+  initialShowDecimals: boolean;
 }) {
-  // Default to lots if unknown
   const [unit, setUnitState] = useState<Unit>((initialUnit as Unit) || 'lots');
+  const [showDecimals, setShowDecimalsState] = useState(initialShowDecimals);
+
   const router = useRouter();
 
   const toDisplay = (rawShares: number) => {
@@ -37,9 +42,7 @@ export function UnitProvider({
   };
 
   const setUnit = async (newUnit: Unit) => {
-    // Optimistic update
     setUnitState(newUnit);
-    
     try {
       await fetch('/api/settings/preferences', {
         method: 'POST',
@@ -52,16 +55,33 @@ export function UnitProvider({
     }
   };
 
+  const setShowDecimals = async (show: boolean) => {
+    setShowDecimalsState(show);
+    try {
+      await fetch('/api/settings/preferences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ showDecimals: show }),
+      });
+      router.refresh();
+    } catch (err) {
+      console.error('Failed to save decimal preference', err);
+    }
+  };
+
   return (
-    <UnitContext.Provider value={{ 
-      unit, 
-      setUnit, 
-      toDisplay, 
-      toRaw,
-      label: unit === 'lots' ? 'Lots' : 'Shares' 
-    }}>
-      {children}
-    </UnitContext.Provider>
+      <UnitContext.Provider value={{
+        unit,
+        setUnit,
+        toDisplay,
+        toRaw,
+        label: unit === 'lots' ? 'Lots' : 'Shares',
+        showDecimals,
+        setShowDecimals,
+        decimals: showDecimals ? 2 : 0
+      }}>
+        {children}
+      </UnitContext.Provider>
   );
 }
 
