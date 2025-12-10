@@ -8,26 +8,16 @@ export async function POST(req: Request) {
     if (!userId) return new NextResponse('Unauthorized', { status: 401 });
 
     const body = await req.json();
-    const { unit, showDecimals } = body; // Accept both
+    const { unit } = body;
 
-    const data: any = {};
-    if (unit !== undefined) {
-      if (unit !== 'lots' && unit !== 'shares') {
-        return NextResponse.json({ ok: false, error: 'Invalid unit' }, { status: 400 });
-      }
-      data.preferredUnit = unit;
+    if (unit !== 'lots' && unit !== 'shares') {
+      return NextResponse.json({ ok: false, error: 'Invalid unit' }, { status: 400 });
     }
 
-    if (showDecimals !== undefined) {
-      data.showDecimals = Boolean(showDecimals);
-    }
-
-    if (Object.keys(data).length > 0) {
-      await prisma.user.update({
-        where: { id: userId },
-        data,
-      });
-    }
+    await prisma.user.update({
+      where: { id: userId },
+      data: { preferredUnit: unit },
+    });
 
     return NextResponse.json({ ok: true });
   } catch (error: any) {
