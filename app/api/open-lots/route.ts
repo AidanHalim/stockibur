@@ -1,79 +1,65 @@
-// app/api/open-lots/route.ts
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getCurrentUserId } from '@/lib/auth';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
   try {
     const userId = await getCurrentUserId();
     if (!userId) {
-      return NextResponse.json(
-        { ok: false, error: 'Unauthorized' },
-        { status: 401 },
-      );
+      return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    const url = new URL(req.url);
-    const tickerParam = url.searchParams.get('ticker');
+    const { searchParams } = new URL(req.url);
+    const ticker = searchParams.get('ticker');
 
-    if (!tickerParam) {
-      return NextResponse.json(
-        { ok: false, error: 'ticker query param is required' },
-        { status: 400 },
-      );
+    if (!ticker) {
+      return NextResponse.json({ ok: false, error: 'Ticker is required' }, { status: 400 });
     }
 
-    const ticker = tickerParam.toUpperCase();
-
-    const buyTrades = await prisma.trade.findMany({
+    // 1. Fetch all BUY trades for this ticker
+    const buys = await prisma.trade.findMany({
       where: {
         userId,
-        ticker,
         side: 'BUY',
+        ticker: ticker.toUpperCase(),
       },
-      orderBy: { datetime: 'asc' },
-    });
-
-    if (buyTrades.length === 0) {
-      return NextResponse.json({ ok: true, ticker, lots: [] });
-    }
-
-    const buyIds = buyTrades.map((t) => t.id);
-
-    const matches = await prisma.lotMatch.findMany({
-      where: {
-        buyTradeId: { in: buyIds },
+      orderBy: {
+        datetime: 'asc', // FIFO-ish display
+      },
+      include: {
+        buyMatches: true, // To calculate how much has been sold
       },
     });
 
-    const matchedByBuyId = new Map<string, number>();
-    for (const m of matches) {
-      const prev = matchedByBuyId.get(m.buyTradeId) ?? 0;
-      matchedByBuyId.set(m.buyTradeId, prev + Number(m.quantity));
-    }
+    // 2. Filter for open lots
+    const lots = buys
+      .map((buy) => {
+        const matchedQty = buy.buyMatches.reduce((sum, m) => sum + m.quantity, 0);
+        // Use epsilon for float comparison safety
+        const remainingQuantity = buy.quantity - matchedQty;
 
-    const lots = buyTrades
-      .map((t) => {
-        const matchedQuantity = matchedByBuyId.get(t.id) ?? 0;
-        const remainingQuantity = Number(t.quantity) - matchedQuantity;
+        if (remainingQuantity <= 0.000001) return null;
 
         return {
-          buyTradeId: t.id,
-          ticker: t.ticker,
-          buyPrice: Number(t.price),
-          buyDatetime: t.datetime,
-          originalQuantity: Number(t.quantity),
-          matchedQuantity,
-          remainingQuantity,
+          buyTradeId: buy.id,
+          ticker: buy.ticker,
+          buyPrice: buy.price,
+          buyDatetime: buy.datetime,
+          originalQuantity: buy.quantity,
+          matchedQuantity: matchedQty,
+          remainingQuantity: remainingQuantity,
+          broker: buy.broker, // INCLUDE BROKER HERE
         };
       })
-      .filter((lot) => lot.remainingQuantity > 0);
+      .filter(Boolean); // Remove nulls (closed lots)
 
-    return NextResponse.json({ ok: true, ticker, lots });
+    return NextResponse.json({ ok: true, ticker: ticker.toUpperCase(), lots });
   } catch (error: any) {
     console.error('GET /api/open-lots error:', error);
     return NextResponse.json(
-      { ok: false, error: error.message ?? 'Unknown error' },
+      { ok: false, error: error.message || 'Unknown error' },
       { status: 500 },
     );
   }
