@@ -4,6 +4,7 @@ import HeaderNav from '@/components/HeaderNav';
 import { UnitProvider } from '@/components/UnitContext';
 import { getCurrentUserId } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { Analytics } from "@vercel/analytics/next"
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
 export const metadata: Metadata = {
@@ -51,8 +52,7 @@ export default async function RootLayout({
                 <HeaderNav />
             </header>
             <main className="flex-1">{children}</main>
-
-            {/* Add the SpeedInsights component here */}
+            <Analytics />
             <SpeedInsights />
         </UnitProvider>
         </body>
