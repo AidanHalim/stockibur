@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getCurrentUserId } from '@/lib/auth';
-import { createId } from '@paralleldrive/cuid2'; // Or use crypto.randomUUID if you don't have cuid installed
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +22,7 @@ export async function POST(req: Request) {
         // We do this in memory first to ensure we have the mapping ready for matches
         const tradesToInsert = data.trades.map((t: any) => {
             // Generate a new ID for the trade to avoid collisions
-            // If you don't have cuid2 installed, use crypto.randomUUID()
+            // Using standard crypto.randomUUID() instead of external library
             const newId = crypto.randomUUID();
 
             // Store mapping
