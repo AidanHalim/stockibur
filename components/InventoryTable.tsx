@@ -26,285 +26,50 @@ export type InventorySummary = {
 
 type Props = {
   summaries: InventorySummary[];
+  // NEW PROP
+  onSellClick?: (ticker: string) => void;
 };
 
-type RowPriceState = {
-  value: string;
-  updatedAt: string | null;
-  saving: boolean;
-  error: string | null;
-};
-
-type Trade = {
-  id: string;
-  ticker: string;
-  side: 'BUY' | 'SELL';
-  quantity: number;
-  price: number;
-  datetime: Date;
-  fees: number | null;
-  notes: string | null;
-  broker: string | null;
-};
-
-type SortDir = 'asc' | 'desc';
-type SortKey = 'ticker' | 'pnl' | 'invested' | 'marketValue';
-type LotSortKey = 'buyDatetime' | 'broker' | 'buyPrice' | 'originalQuantity' | 'remainingQuantity';
+// ... (Types RowPriceState, Trade, Sort stuff unchanged) ...
+type RowPriceState = { value: string; updatedAt: string | null; saving: boolean; error: string | null; };
+type Trade = { id: string; ticker: string; side: 'BUY'|'SELL'; quantity: number; price: number; datetime: Date; fees: number|null; notes: string|null; broker: string|null; };
+type SortDir = 'asc'|'desc';
+type SortKey = 'ticker'|'pnl'|'invested'|'marketValue';
+type LotSortKey = 'buyDatetime'|'broker'|'buyPrice'|'originalQuantity'|'remainingQuantity';
 type SortState<T> = { key: T; dir: SortDir }[];
 
-export default function InventoryTable({ summaries }: Props) {
+export default function InventoryTable({ summaries, onSellClick }: Props) {
   const router = useRouter();
   const { unit, toDisplay, label, decimals } = useUnit();
 
   const [selected, setSelected] = useState<InventorySummary | null>(null);
   const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
 
+  // ... (State for sort, priceState, formatInput, getRawValue unchanged) ...
   const [sortHistory, setSortHistory] = useState<SortState<SortKey>>([{ key: 'ticker', dir: 'asc' }]);
   const [lotSortHistory, setLotSortHistory] = useState<SortState<LotSortKey>>([{ key: 'buyDatetime', dir: 'desc' }]);
+  const formatInput = (val: string) => { const clean = val.replace(/[^0-9.]/g, ''); const parts = clean.split('.'); if (parts.length > 2) return val; parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return parts.join('.'); };
+  const getRawValue = (val: string | undefined | null) => { if (!val) return 0; return Number(val.replace(/,/g, '')); };
+  const [priceState, setPriceState] = useState<Record<string, RowPriceState>>(() => { const initial: Record<string, RowPriceState> = {}; for (const s of summaries) { initial[s.ticker] = { value: s.initialCurrentPrice != null ? formatInput(String(s.initialCurrentPrice)) : '', updatedAt: s.initialUpdatedAt ?? null, saving: false, error: null, }; } return initial; });
+  useEffect(() => { setPriceState((prev) => { const next: Record<string, RowPriceState> = { ...prev }; for (const s of summaries) { if (!next[s.ticker]) { next[s.ticker] = { value: s.initialCurrentPrice != null ? formatInput(String(s.initialCurrentPrice)) : '', updatedAt: s.initialUpdatedAt ?? null, saving: false, error: null, }; } } const tickers = new Set(summaries.map((s) => s.ticker)); for (const key of Object.keys(next)) { if (!tickers.has(key)) delete next[key]; } return next; }); }, [summaries]);
 
-  const formatInput = (val: string) => {
-    const clean = val.replace(/[^0-9.]/g, '');
-    const parts = clean.split('.');
-    if (parts.length > 2) return val;
-    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    return parts.join('.');
-  };
-
-  const getRawValue = (val: string | undefined | null) => {
-    if (!val) return 0;
-    return Number(val.replace(/,/g, ''));
-  };
-
-  const [priceState, setPriceState] = useState<Record<string, RowPriceState>>(() => {
-    const initial: Record<string, RowPriceState> = {};
-    for (const s of summaries) {
-      initial[s.ticker] = {
-        value: s.initialCurrentPrice != null ? formatInput(String(s.initialCurrentPrice)) : '',
-        updatedAt: s.initialUpdatedAt ?? null,
-        saving: false,
-        error: null,
-      };
-    }
-    return initial;
-  });
-
-  useEffect(() => {
-    setPriceState((prev) => {
-      const next: Record<string, RowPriceState> = { ...prev };
-      for (const s of summaries) {
-        if (!next[s.ticker]) {
-          next[s.ticker] = {
-            value: s.initialCurrentPrice != null ? formatInput(String(s.initialCurrentPrice)) : '',
-            updatedAt: s.initialUpdatedAt ?? null,
-            saving: false,
-            error: null,
-          };
-        }
-      }
-      const tickers = new Set(summaries.map((s) => s.ticker));
-      for (const key of Object.keys(next)) {
-        if (!tickers.has(key)) delete next[key];
-      }
-      return next;
-    });
-  }, [summaries]);
-
+  // ... (Helper functions: handleSort, renderSortIndicator, etc. unchanged) ...
   const hasData = summaries && summaries.length > 0;
-
-  const grandTotals = useMemo(() => {
-    let invested = 0;
-    let marketValue = 0;
-    let pnl = 0;
-
-    for (const s of summaries) {
-      const ps = priceState[s.ticker];
-      const rowInvested = s.totalRemaining * s.avgBuyPrice;
-      invested += rowInvested;
-
-      if (ps && ps.value) {
-        const curr = getRawValue(ps.value);
-        if (Number.isFinite(curr)) {
-          const rowMarketValue = s.totalRemaining * curr;
-          marketValue += rowMarketValue;
-          if (s.avgBuyPrice > 0) {
-            pnl += (rowMarketValue - rowInvested);
-          }
-        }
-      }
-    }
-    return { invested, marketValue, pnl };
-  }, [summaries, priceState]);
-
-  const handleSort = <T extends string>(key: T, history: SortState<T>, setHistory: (val: SortState<T>) => void) => {
-    const currentPrimary = history[0];
-    if (currentPrimary && currentPrimary.key === key) {
-      if (currentPrimary.dir === 'asc') setHistory([{ ...currentPrimary, dir: 'desc' }, ...history.slice(1)]);
-      else setHistory(history.filter(h => h.key !== key));
-    } else {
-      setHistory([{ key, dir: 'asc' as SortDir }, ...history.filter(h => h.key !== key)].slice(0, 2));
-    }
-  };
-
+  const grandTotals = useMemo(() => { let invested = 0; let marketValue = 0; let pnl = 0; for (const s of summaries) { const ps = priceState[s.ticker]; const rowInvested = s.totalRemaining * s.avgBuyPrice; invested += rowInvested; if (ps && ps.value) { const curr = getRawValue(ps.value); if (Number.isFinite(curr)) { const rowMarketValue = s.totalRemaining * curr; marketValue += rowMarketValue; if (s.avgBuyPrice > 0) { pnl += (rowMarketValue - rowInvested); } } } } return { invested, marketValue, pnl }; }, [summaries, priceState]);
+  const handleSort = <T extends string>(key: T, history: SortState<T>, setHistory: (val: SortState<T>) => void) => { const currentPrimary = history[0]; if (currentPrimary && currentPrimary.key === key) { if (currentPrimary.dir === 'asc') setHistory([{ ...currentPrimary, dir: 'desc' }, ...history.slice(1)]); else setHistory(history.filter(h => h.key !== key)); } else { setHistory([{ key, dir: 'asc' as SortDir }, ...history.filter(h => h.key !== key)].slice(0, 2)); } };
   const handleHeaderClick = (key: SortKey) => handleSort(key, sortHistory, setSortHistory);
   const handleLotHeaderClick = (key: LotSortKey) => handleSort(key, lotSortHistory, setLotSortHistory);
-
-  const renderSortIndicator = <T extends string>(history: SortState<T>, targetKey: T) => {
-    const index = history.findIndex(h => h.key === targetKey);
-    const isActive = index !== -1;
-    const direction = isActive ? history[index].dir : 'asc';
-    return <span className={`ml-1 inline-block w-4 text-center text-[10px] ${isActive ? (index === 0 ? 'text-zinc-200' : 'text-zinc-500') : 'invisible'}`}>{direction === 'asc' ? '▲' : '▼'}{index > 0 && <sup className="ml-0.5">{index + 1}</sup>}</span>;
-  };
-
-  const getValues = (summary: InventorySummary) => {
-    const ps = priceState[summary.ticker];
-    const currentPrice = (ps && ps.value) ? getRawValue(ps.value) : 0;
-    const hasPrice = (ps && ps.value && Number.isFinite(currentPrice));
-    const invested = summary.totalRemaining * summary.avgBuyPrice;
-    const marketValue = hasPrice ? (summary.totalRemaining * currentPrice) : -Infinity;
-    const pnl = hasPrice ? (marketValue - invested) : -Infinity;
-    return { invested, marketValue, pnl };
-  };
-
-  const sortedSummaries = useMemo(() => {
-    const data = [...summaries];
-    return data.sort((a, b) => {
-      for (const { key, dir } of sortHistory) {
-        let valA, valB;
-        const valuesA = getValues(a);
-        const valuesB = getValues(b);
-        if (key === 'ticker') {
-          valA = a.ticker; valB = b.ticker;
-          const cmp = valA.localeCompare(valB);
-          if (cmp !== 0) return dir === 'asc' ? cmp : -cmp;
-        } else if (key === 'invested') {
-          valA = valuesA.invested; valB = valuesB.invested;
-          if (valA !== valB) return dir === 'asc' ? valA - valB : valB - valA;
-        } else if (key === 'marketValue') {
-          valA = valuesA.marketValue; valB = valuesB.marketValue;
-          if (valA !== valB) return dir === 'asc' ? valA - valB : valB - valA;
-        } else {
-          valA = valuesA.pnl; valB = valuesB.pnl;
-          if (valA !== valB) return dir === 'asc' ? valA - valB : valB - valA;
-        }
-      }
-      return 0;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [summaries, sortHistory, priceState]);
-
-  const sortedLots = useMemo(() => {
-    if (!selected) return [];
-    const lots = [...selected.lots];
-    return lots.sort((a, b) => {
-      for (const { key, dir } of lotSortHistory) {
-        let valA: any = a[key];
-        let valB: any = b[key];
-        let cmp = 0;
-        if (key === 'broker') {
-          valA = valA || ''; valB = valB || '';
-          cmp = valA.localeCompare(valB);
-        } else if (key === 'buyDatetime') {
-          cmp = new Date(valA).getTime() - new Date(valB).getTime();
-        } else {
-          cmp = Number(valA) - Number(valB);
-        }
-        if (cmp !== 0) return dir === 'asc' ? cmp : -cmp;
-      }
-      return 0;
-    });
-  }, [selected, lotSortHistory]);
-
-  function handlePriceChange(ticker: string, value: string) {
-    setPriceState((prev) => ({ ...prev, [ticker]: { ...(prev[ticker] ?? { value: '', updatedAt: null, saving: false, error: null }), value: formatInput(value), error: null, }, }));
-  }
-
-  async function handleSavePrice(ticker: string) {
-    const state = priceState[ticker];
-    if (!state) return;
-    const num = getRawValue(state.value);
-    if (!Number.isFinite(num) || num <= 0) {
-      setPriceState((prev) => ({ ...prev, [ticker]: { ...state, error: 'Price must be a positive number.' } }));
-      return;
-    }
-    try {
-      setPriceState((prev) => ({ ...prev, [ticker]: { ...state, saving: true, error: null } }));
-      const res = await fetch('/api/positions/current-prices', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ticker, price: num }) });
-      const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Failed to save price');
-      const record = data.tickerPrice;
-      if (!record) throw new Error('Missing tickerPrice in response');
-      setPriceState((prev) => ({ ...prev, [ticker]: { value: formatInput(String(record.price)), updatedAt: record.updatedAt ?? new Date().toISOString(), saving: false, error: null } }));
-    } catch (err: any) {
-      setPriceState((prev) => ({ ...prev, [ticker]: { ...state, saving: false, error: err.message || 'Error saving price.' } }));
-    }
-  }
-
-  async function handleEdit(tradeId: string) {
-    try {
-      const res = await fetch(`/api/trades/${tradeId}`);
-      const data = await res.json();
-      if (data.ok) {
-        const trade = { ...data.trade, datetime: new Date(data.trade.datetime) };
-        setEditingTrade(trade);
-      } else { alert('Failed to load trade details'); }
-    } catch (err) { console.error(err); alert('Error loading trade details'); }
-  }
-
-  function formatUpdatedAt(updatedAt: string | null) {
-    if (!updatedAt) return 'Not set';
-    const d = new Date(updatedAt);
-    return `Last updated: ${d.toLocaleDateString(undefined, { timeZone: 'UTC' })}`;
-  }
-
-  function computeRowValues(row: InventorySummary) {
-    const ps = priceState[row.ticker];
-    const invested = row.totalRemaining * row.avgBuyPrice;
-    let marketValueText = '—';
-    let pnlText = '—';
-    let roiText: string | null = null;
-    let className = 'text-zinc-500';
-
-    if (ps && ps.value) {
-      const curr = getRawValue(ps.value);
-      if (Number.isFinite(curr)) {
-        const marketVal = row.totalRemaining * curr;
-        marketValueText = formatNumber(marketVal, decimals);
-        if (row.avgBuyPrice > 0) {
-          const pnl = marketVal - invested;
-          pnlText = formatNumber(pnl, decimals);
-          const roi = ((curr - row.avgBuyPrice) / row.avgBuyPrice) * 100;
-          roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
-          if (pnl > 0) className = 'text-green-500 font-semibold';
-          else if (pnl < 0) className = 'text-red-500 font-semibold';
-        }
-      }
-    }
-    return { investedText: formatNumber(invested, decimals), marketValueText, pnlText, roiText, className };
-  }
-
-  function computeLotPnl(lot: InventoryLotForClient, ticker: string) {
-    const ps = priceState[ticker];
-    if (!ps || !ps.value) return { text: '—', roiText: null, className: 'text-zinc-500' };
-    const curr = getRawValue(ps.value);
-    if (!Number.isFinite(curr) || lot.buyPrice <= 0) return { text: '—', roiText: null, className: 'text-zinc-500' };
-    const pnl = (curr - lot.buyPrice) * lot.remainingQuantity;
-    const roi = ((curr - lot.buyPrice) / lot.buyPrice) * 100;
-    const text = formatNumber(pnl, decimals);
-    const roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
-    let className = '';
-    if (pnl > 0) className = 'text-green-500 font-semibold';
-    else if (pnl < 0) className = 'text-red-500 font-semibold';
-    return { text, roiText, className };
-  }
-
-  const HeaderCell = ({ label, sortKey, align = 'right', onClick }: { label: string, sortKey: SortKey | LotSortKey, align?: 'left'|'right', onClick: () => void }) => (
-      <th className={`py-2 px-3 font-medium cursor-pointer hover:bg-zinc-800 select-none ${align === 'left' ? 'text-left' : 'text-right'}`} onClick={onClick}>
-        <div className={`flex items-center gap-1 ${align === 'left' ? 'justify-start' : 'justify-end'}`}>
-          {label}
-          {['ticker', 'pnl', 'invested', 'marketValue'].includes(sortKey as string) ? renderSortIndicator(sortHistory as SortState<string>, sortKey as string) : renderSortIndicator(lotSortHistory as SortState<string>, sortKey as string)}
-        </div>
-      </th>
-  );
+  const renderSortIndicator = <T extends string>(history: SortState<T>, targetKey: T) => { const index = history.findIndex(h => h.key === targetKey); const isActive = index !== -1; const direction = isActive ? history[index].dir : 'asc'; return <span className={`ml-1 inline-block w-4 text-center text-[10px] ${isActive ? (index === 0 ? 'text-zinc-200' : 'text-zinc-500') : 'invisible'}`}>{direction === 'asc' ? '▲' : '▼'}{index > 0 && <sup className="ml-0.5">{index + 1}</sup>}</span>; };
+  const getValues = (summary: InventorySummary) => { const ps = priceState[summary.ticker]; const currentPrice = (ps && ps.value) ? getRawValue(ps.value) : 0; const hasPrice = (ps && ps.value && Number.isFinite(currentPrice)); const invested = summary.totalRemaining * summary.avgBuyPrice; const marketValue = hasPrice ? (summary.totalRemaining * currentPrice) : -Infinity; const pnl = hasPrice ? (marketValue - invested) : -Infinity; return { invested, marketValue, pnl }; };
+  const sortedSummaries = useMemo(() => { const data = [...summaries]; return data.sort((a, b) => { for (const { key, dir } of sortHistory) { let valA, valB; const valuesA = getValues(a); const valuesB = getValues(b); if (key === 'ticker') { valA = a.ticker; valB = b.ticker; const cmp = valA.localeCompare(valB); if (cmp !== 0) return dir === 'asc' ? cmp : -cmp; } else if (key === 'invested') { valA = valuesA.invested; valB = valuesB.invested; if (valA !== valB) return dir === 'asc' ? valA - valB : valB - valA; } else if (key === 'marketValue') { valA = valuesA.marketValue; valB = valuesB.marketValue; if (valA !== valB) return dir === 'asc' ? valA - valB : valB - valA; } else { valA = valuesA.pnl; valB = valuesB.pnl; if (valA !== valB) return dir === 'asc' ? valA - valB : valB - valA; } } return 0; }); }, [summaries, sortHistory, priceState]);
+  const sortedLots = useMemo(() => { if (!selected) return []; const lots = [...selected.lots]; return lots.sort((a, b) => { for (const { key, dir } of lotSortHistory) { let valA: any = a[key]; let valB: any = b[key]; let cmp = 0; if (key === 'broker') { valA = valA || ''; valB = valB || ''; cmp = valA.localeCompare(valB); } else if (key === 'buyDatetime') { cmp = new Date(valA).getTime() - new Date(valB).getTime(); } else { cmp = Number(valA) - Number(valB); } if (cmp !== 0) return dir === 'asc' ? cmp : -cmp; } return 0; }); }, [selected, lotSortHistory]);
+  function handlePriceChange(ticker: string, value: string) { setPriceState((prev) => ({ ...prev, [ticker]: { ...(prev[ticker] ?? { value: '', updatedAt: null, saving: false, error: null }), value: formatInput(value), error: null, }, })); }
+  async function handleSavePrice(ticker: string) { const state = priceState[ticker]; if (!state) return; const num = getRawValue(state.value); if (!Number.isFinite(num) || num <= 0) { setPriceState((prev) => ({ ...prev, [ticker]: { ...state, error: 'Price must be a positive number.' } })); return; } try { setPriceState((prev) => ({ ...prev, [ticker]: { ...state, saving: true, error: null } })); const res = await fetch('/api/positions/current-prices', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ticker, price: num }) }); const data = await res.json(); if (!res.ok || !data.ok) throw new Error(data.error || 'Failed to save price'); const record = data.tickerPrice; if (!record) throw new Error('Missing tickerPrice in response'); setPriceState((prev) => ({ ...prev, [ticker]: { value: formatInput(String(record.price)), updatedAt: record.updatedAt ?? new Date().toISOString(), saving: false, error: null } })); } catch (err: any) { setPriceState((prev) => ({ ...prev, [ticker]: { ...state, saving: false, error: err.message || 'Error saving price.' } })); } }
+  async function handleEdit(tradeId: string) { try { const res = await fetch(`/api/trades/${tradeId}`); const data = await res.json(); if (data.ok) { const trade = { ...data.trade, datetime: new Date(data.trade.datetime) }; setEditingTrade(trade); } else { alert('Failed to load trade details'); } } catch (err) { console.error(err); alert('Error loading trade details'); } }
+  function formatUpdatedAt(updatedAt: string | null) { if (!updatedAt) return 'Not set'; const d = new Date(updatedAt); return `Last updated: ${d.toLocaleDateString(undefined, { timeZone: 'UTC' })}`; }
+  function computeRowValues(row: InventorySummary) { const ps = priceState[row.ticker]; const invested = row.totalRemaining * row.avgBuyPrice; let marketValueText = '—'; let pnlText = '—'; let roiText: string | null = null; let className = 'text-zinc-500'; if (ps && ps.value) { const curr = getRawValue(ps.value); if (Number.isFinite(curr)) { const marketVal = row.totalRemaining * curr; marketValueText = formatNumber(marketVal, decimals); if (row.avgBuyPrice > 0) { const pnl = marketVal - invested; pnlText = formatNumber(pnl, decimals); const roi = ((curr - row.avgBuyPrice) / row.avgBuyPrice) * 100; roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`; if (pnl > 0) className = 'text-green-500 font-semibold'; else if (pnl < 0) className = 'text-red-500 font-semibold'; } } } return { investedText: formatNumber(invested, decimals), marketValueText, pnlText, roiText, className }; }
+  function computeLotPnl(lot: InventoryLotForClient, ticker: string) { const ps = priceState[ticker]; if (!ps || !ps.value) return { text: '—', roiText: null, className: 'text-zinc-500' }; const curr = getRawValue(ps.value); if (!Number.isFinite(curr) || lot.buyPrice <= 0) return { text: '—', roiText: null, className: 'text-zinc-500' }; const pnl = (curr - lot.buyPrice) * lot.remainingQuantity; const roi = ((curr - lot.buyPrice) / lot.buyPrice) * 100; const text = formatNumber(pnl, decimals); const roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`; let className = ''; if (pnl > 0) className = 'text-green-500 font-semibold'; else if (pnl < 0) className = 'text-red-500 font-semibold'; return { text, roiText, className }; }
+  const HeaderCell = ({ label, sortKey, align = 'right', onClick }: { label: string, sortKey: SortKey | LotSortKey, align?: 'left'|'right', onClick: () => void }) => ( <th className={`py-2 px-3 font-medium cursor-pointer hover:bg-zinc-800 select-none ${align === 'left' ? 'text-left' : 'text-right'}`} onClick={onClick}> <div className={`flex items-center gap-1 ${align === 'left' ? 'justify-start' : 'justify-end'}`}> {label} {['ticker', 'pnl', 'invested', 'marketValue'].includes(sortKey as string) ? renderSortIndicator(sortHistory as SortState<string>, sortKey as string) : renderSortIndicator(lotSortHistory as SortState<string>, sortKey as string)} </div> </th> );
 
   return (
       <>
@@ -318,9 +83,6 @@ export default function InventoryTable({ summaries }: Props) {
                 <thead>
                 <tr className="border-b border-zinc-700 bg-zinc-900 text-zinc-300">
                   <HeaderCell label="Ticker" sortKey="ticker" align="left" onClick={() => handleHeaderClick('ticker')} />
-
-                  {/* REMOVED: Separate Remaining Qty Header */}
-
                   <th className="text-right py-2 px-3 font-medium">Avg Buy Price</th>
                   <HeaderCell label="Invested" sortKey="invested" onClick={() => handleHeaderClick('invested')} />
                   <th className="text-right py-2 px-3 font-medium">Current Price</th>
@@ -357,9 +119,7 @@ export default function InventoryTable({ summaries }: Props) {
                         </span>
                           </div>
                         </td>
-                        {/* REMOVED: Separate Remaining Qty Cell */}
-
-                        <td className="py-2 px-3 text-right text-zinc-300">{formatNumber(row.avgBuyPrice, decimals)}</td>
+                        <td className="py-2 px-3 text-right text-zinc-300">{formatNumber(row.avgBuyPrice, 2)}</td>
                         <td className="py-2 px-3 text-right text-zinc-300">{vals.investedText}</td>
                         <td className="py-2 px-3 text-right align-top" onClick={(e) => e.stopPropagation()}>
                           <div className="flex flex-col items-end gap-1">
@@ -390,7 +150,6 @@ export default function InventoryTable({ summaries }: Props) {
                 {/* Grand Totals Row */}
                 <tr className="bg-zinc-900/80 border-t-2 border-zinc-700 font-bold text-zinc-200">
                   <td className="py-3 px-3 text-left">Totals</td>
-                  {/* REMOVED: Total Qty Placeholder Cell */}
                   <td className="py-3 px-3 text-right">—</td>
                   <td className="py-3 px-3 text-right">{formatNumber(grandTotals.invested, decimals)}</td>
                   <td className="py-3 px-3 text-right">—</td>
@@ -412,11 +171,26 @@ export default function InventoryTable({ summaries }: Props) {
               >
                 <div className="flex items-center justify-between mb-4 shrink-0">
                   <h3 className="text-base font-semibold text-white">{selected.ticker} – Lot Details</h3>
-                  <button type="button" onClick={() => setSelected(null)} className="text-xs px-2 py-1 rounded border border-zinc-700 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors">Close</button>
+                  <div className="flex gap-2">
+                    {/* NEW: Sell Button */}
+                    <button
+                        type="button"
+                        onClick={() => {
+                          setSelected(null);
+                          // Trigger Sell Modal with pre-selected ticker
+                          if (onSellClick) onSellClick(selected.ticker);
+                        }}
+                        className="text-xs px-3 py-1 rounded bg-red-600 text-white hover:bg-red-700 transition-colors font-medium"
+                    >
+                      Sell
+                    </button>
+                    <button type="button" onClick={() => setSelected(null)} className="text-xs px-2 py-1 rounded border border-zinc-700 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors">Close</button>
+                  </div>
                 </div>
 
                 <div className="overflow-auto border border-zinc-700 rounded min-h-0">
                   <table className="min-w-full border-collapse text-xs">
+                    {/* ... (Lot Details Table Content Unchanged) ... */}
                     <thead className="sticky top-0 bg-zinc-800 z-10">
                     <tr className="border-b border-zinc-700 bg-zinc-800 text-zinc-300">
                       <HeaderCell label="Buy Date" sortKey="buyDatetime" align="left" onClick={() => handleLotHeaderClick('buyDatetime')} />
@@ -453,7 +227,6 @@ export default function InventoryTable({ summaries }: Props) {
                           </tr>
                       );
                     })}
-                    {/* Summary Row for Lot Details */}
                     {(() => {
                       const vals = computeRowValues(selected);
                       const displayQty = unit === 'lots' ? selected.totalRemaining / 100 : selected.totalRemaining;
