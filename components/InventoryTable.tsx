@@ -8,11 +8,11 @@ import { useUnit } from '@/components/UnitContext';
 
 export type InventoryLotForClient = {
   id: string;
-  buyDatetime: string; 
+  buyDatetime: string;
   buyPrice: number;
   originalQuantity: number;
   remainingQuantity: number;
-  broker?: string; 
+  broker?: string;
 };
 
 export type InventorySummary = {
@@ -41,7 +41,7 @@ type Trade = {
   side: 'BUY' | 'SELL';
   quantity: number;
   price: number;
-  datetime: Date; 
+  datetime: Date;
   fees: number | null;
   notes: string | null;
   broker: string | null;
@@ -189,8 +189,8 @@ export default function InventoryTable({ summaries }: Props) {
       }
       return 0;
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [summaries, sortHistory, priceState]); 
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [summaries, sortHistory, priceState]);
 
   const sortedLots = useMemo(() => {
     if (!selected) return [];
@@ -253,7 +253,7 @@ export default function InventoryTable({ summaries }: Props) {
   function formatUpdatedAt(updatedAt: string | null) {
     if (!updatedAt) return 'Not set';
     const d = new Date(updatedAt);
-    return `Last updated: ${d.toLocaleDateString(undefined, { timeZone: 'UTC' })}`; 
+    return `Last updated: ${d.toLocaleDateString(undefined, { timeZone: 'UTC' })}`;
   }
 
   function computeRowValues(row: InventorySummary) {
@@ -268,10 +268,10 @@ export default function InventoryTable({ summaries }: Props) {
       const curr = getRawValue(ps.value);
       if (Number.isFinite(curr)) {
         const marketVal = row.totalRemaining * curr;
-        marketValueText = formatNumber(marketVal, decimals); 
+        marketValueText = formatNumber(marketVal, decimals);
         if (row.avgBuyPrice > 0) {
           const pnl = marketVal - invested;
-          pnlText = formatNumber(pnl, decimals); 
+          pnlText = formatNumber(pnl, decimals);
           const roi = ((curr - row.avgBuyPrice) / row.avgBuyPrice) * 100;
           roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
           if (pnl > 0) className = 'text-green-500 font-semibold';
@@ -289,7 +289,7 @@ export default function InventoryTable({ summaries }: Props) {
     if (!Number.isFinite(curr) || lot.buyPrice <= 0) return { text: '—', roiText: null, className: 'text-zinc-500' };
     const pnl = (curr - lot.buyPrice) * lot.remainingQuantity;
     const roi = ((curr - lot.buyPrice) / lot.buyPrice) * 100;
-    const text = formatNumber(pnl, decimals); 
+    const text = formatNumber(pnl, decimals);
     const roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
     let className = '';
     if (pnl > 0) className = 'text-green-500 font-semibold';
@@ -298,172 +298,193 @@ export default function InventoryTable({ summaries }: Props) {
   }
 
   const HeaderCell = ({ label, sortKey, align = 'right', onClick }: { label: string, sortKey: SortKey | LotSortKey, align?: 'left'|'right', onClick: () => void }) => (
-    <th className={`py-2 px-3 font-medium cursor-pointer hover:bg-zinc-800 select-none ${align === 'left' ? 'text-left' : 'text-right'}`} onClick={onClick}>
-      <div className={`flex items-center gap-1 ${align === 'left' ? 'justify-start' : 'justify-end'}`}>
-        {label}
-        {['ticker', 'pnl', 'invested', 'marketValue'].includes(sortKey as string) ? renderSortIndicator(sortHistory as SortState<string>, sortKey as string) : renderSortIndicator(lotSortHistory as SortState<string>, sortKey as string)}
-      </div>
-    </th>
+      <th className={`py-2 px-3 font-medium cursor-pointer hover:bg-zinc-800 select-none ${align === 'left' ? 'text-left' : 'text-right'}`} onClick={onClick}>
+        <div className={`flex items-center gap-1 ${align === 'left' ? 'justify-start' : 'justify-end'}`}>
+          {label}
+          {['ticker', 'pnl', 'invested', 'marketValue'].includes(sortKey as string) ? renderSortIndicator(sortHistory as SortState<string>, sortKey as string) : renderSortIndicator(lotSortHistory as SortState<string>, sortKey as string)}
+        </div>
+      </th>
   );
 
   return (
-    <>
-      {!hasData ? (
-        <p className="text-sm text-zinc-500">
-          No open inventory. Add some BUY trades to see positions here.
-        </p>
-      ) : (
-        <div className="overflow-x-auto text-sm border border-zinc-800 rounded-lg">
-          <table className="min-w-full border-collapse">
-            <thead>
-              <tr className="border-b border-zinc-700 bg-zinc-900 text-zinc-300">
-                <HeaderCell label="Ticker" sortKey="ticker" align="left" onClick={() => handleHeaderClick('ticker')} />
-                
-                {/* Updated Remaining Qty Header (Static, based on global preference) */}
-                <th className="text-right py-2 px-3 font-medium">
-                  {/* Stacked label to save width */}
-                  <div className="flex flex-col items-end">
-                    <span>Rem. {label}</span>
-                  </div>
-                </th>
+      <>
+        {!hasData ? (
+            <p className="text-sm text-zinc-500">
+              No open inventory. Add some BUY trades to see positions here.
+            </p>
+        ) : (
+            <div className="overflow-x-auto text-sm border border-zinc-800 rounded-lg">
+              <table className="min-w-full border-collapse">
+                <thead>
+                <tr className="border-b border-zinc-700 bg-zinc-900 text-zinc-300">
+                  <HeaderCell label="Ticker" sortKey="ticker" align="left" onClick={() => handleHeaderClick('ticker')} />
 
-                <th className="text-right py-2 px-3 font-medium">Avg Buy Price</th>
-                <HeaderCell label="Invested" sortKey="invested" onClick={() => handleHeaderClick('invested')} />
-                <th className="text-right py-2 px-3 font-medium">Current Price</th>
-                <HeaderCell label="Market Value" sortKey="marketValue" onClick={() => handleHeaderClick('marketValue')} />
-                <HeaderCell label="Unrealized PnL" sortKey="pnl" onClick={() => handleHeaderClick('pnl')} />
-              </tr>
-            </thead>
-            <tbody>
-              {sortedSummaries.map((row) => {
-                const ps = priceState[row.ticker];
-                const vals = computeRowValues(row);
-                // Adjust Quantity for display based on global unit
-                const displayQty = unit === 'lots' ? row.totalRemaining / 100 : row.totalRemaining;
+                  {/* REMOVED: Separate Remaining Qty Header */}
 
-                return (
-                  <tr 
-                    key={row.ticker} 
-                    className="border-b border-zinc-800 last:border-0 hover:bg-zinc-900/50 transition-colors cursor-pointer"
-                    onClick={() => setSelected(row)}
-                  >
-                    <td className="py-2 px-3 font-mono">
-                      <button 
-                        type="button" 
-                        className="underline text-zinc-200 hover:text-green-500 decoration-zinc-600 hover:decoration-green-500 underline-offset-2"
-                        onClick={(e) => {
-                             e.stopPropagation();
-                             setSelected(row);
-                        }}
-                      >
-                        {row.ticker}
-                      </button>
-                    </td>
-                    <td className="py-2 px-3 text-right text-zinc-300">
-                      {formatQuantity(displayQty)}
-                    </td>
-                    <td className="py-2 px-3 text-right text-zinc-300">{formatNumber(row.avgBuyPrice, 2)}</td>
-                    <td className="py-2 px-3 text-right text-zinc-300">{vals.investedText}</td>
-                    <td className="py-2 px-3 text-right align-top" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex flex-col items-end gap-1">
-                        <div className="flex items-center gap-2">
-                          <input type="text" inputMode="decimal" value={ps?.value ?? ''} onChange={(e) => handlePriceChange(row.ticker, e.target.value)} className="w-24 border border-zinc-600 rounded px-1 py-0.5 text-xs text-right bg-transparent text-white focus:outline-none focus:border-green-500" placeholder="Price" />
-                          <button type="button" onClick={() => handleSavePrice(row.ticker)} disabled={ps?.saving} className="px-2 py-0.5 text-xs rounded border border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700 disabled:opacity-60 transition-colors">
-                            {ps?.saving ? '...' : 'Save'}
-                          </button>
-                        </div>
-                        <div className="text-[10px] text-zinc-500">{formatUpdatedAt(ps?.updatedAt ?? null)}</div>
-                        {ps?.error && <div className="text-[10px] text-red-500">{ps.error}</div>}
-                      </div>
-                    </td>
-                    <td className="py-2 px-3 text-right text-zinc-300">{vals.marketValueText}</td>
-                    <td className="py-2 px-3 text-right">
-                      <div className={`flex flex-col items-end ${vals.className}`}>
-                        <span>{vals.pnlText}</span>
-                        {vals.roiText && vals.pnlText !== '—' && (
-                          <span className="text-[10px] opacity-80 font-normal">
-                            ({vals.roiText})
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-              {/* Grand Totals Row */}
-              <tr className="bg-zinc-900/80 border-t-2 border-zinc-700 font-bold text-zinc-200">
-                <td className="py-3 px-3 text-left">Totals</td>
-                <td className="py-3 px-3 text-right">—</td>
-                <td className="py-3 px-3 text-right">—</td>
-                <td className="py-3 px-3 text-right">{formatNumber(grandTotals.invested, decimals)}</td>
-                <td className="py-3 px-3 text-right">—</td>
-                <td className="py-3 px-3 text-right">{formatNumber(grandTotals.marketValue, decimals)}</td>
-                <td className={`py-3 px-3 text-right ${grandTotals.pnl >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                  {formatNumber(grandTotals.pnl, decimals)}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setSelected(null)}>
-          <div 
-            className="bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl max-w-xl w-full mx-4 p-5 text-sm flex flex-col max-h-[90vh]" 
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-4 shrink-0">
-              <h3 className="text-base font-semibold text-white">{selected.ticker} – Lot Details</h3>
-              <button type="button" onClick={() => setSelected(null)} className="text-xs px-2 py-1 rounded border border-zinc-700 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors">Close</button>
-            </div>
-            
-            <div className="overflow-auto border border-zinc-700 rounded min-h-0">
-              <table className="min-w-full border-collapse text-xs">
-                <thead className="sticky top-0 bg-zinc-800 z-10">
-                  <tr className="border-b border-zinc-700 bg-zinc-800 text-zinc-300">
-                    <HeaderCell label="Buy Date" sortKey="buyDatetime" align="left" onClick={() => handleLotHeaderClick('buyDatetime')} />
-                    <HeaderCell label="Broker" sortKey="broker" align="left" onClick={() => handleLotHeaderClick('broker')} />
-                    <HeaderCell label="Buy Price" sortKey="buyPrice" onClick={() => handleLotHeaderClick('buyPrice')} />
-                    <HeaderCell label={`Original ${label}`} sortKey="originalQuantity" onClick={() => handleLotHeaderClick('originalQuantity')} />
-                    <HeaderCell label={`Remaining ${label}`} sortKey="remainingQuantity" onClick={() => handleLotHeaderClick('remainingQuantity')} />
-                    <th className="text-right py-2 px-3 font-medium">Unrealized PnL</th>
-                  </tr>
+                  <th className="text-right py-2 px-3 font-medium">Avg Buy Price</th>
+                  <HeaderCell label="Invested" sortKey="invested" onClick={() => handleHeaderClick('invested')} />
+                  <th className="text-right py-2 px-3 font-medium">Current Price</th>
+                  <HeaderCell label="Market Value" sortKey="marketValue" onClick={() => handleHeaderClick('marketValue')} />
+                  <HeaderCell label="Unrealized PnL" sortKey="pnl" onClick={() => handleHeaderClick('pnl')} />
+                </tr>
                 </thead>
                 <tbody>
-                  {sortedLots.map((lot, idx) => {
-                    const pnlInfo = computeLotPnl(lot, selected.ticker);
-                    const displayOriginal = unit === 'lots' ? lot.originalQuantity / 100 : lot.originalQuantity;
-                    const displayRemaining = unit === 'lots' ? lot.remainingQuantity / 100 : lot.remainingQuantity;
+                {sortedSummaries.map((row) => {
+                  const ps = priceState[row.ticker];
+                  const vals = computeRowValues(row);
+                  const displayQty = unit === 'lots' ? row.totalRemaining / 100 : row.totalRemaining;
 
-                    return (
-                      <tr key={idx} onClick={() => handleEdit(lot.id)} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800 cursor-pointer transition-colors" title="Click to edit this Buy trade">
-                        <td className="py-2 px-3 text-zinc-400">{new Date(lot.buyDatetime).toLocaleDateString(undefined, { timeZone: 'UTC' })}</td>
-                        <td className="py-2 px-3 text-zinc-400 italic">{lot.broker || '—'}</td>
-                        <td className="py-2 px-3 text-right text-zinc-400">{formatNumber(lot.buyPrice, 2)}</td>
-                        <td className="py-2 px-3 text-right text-zinc-400">{formatQuantity(displayOriginal)}</td>
-                        <td className="py-2 px-3 text-right text-zinc-300 font-medium">{formatQuantity(displayRemaining)}</td>
+                  return (
+                      <tr
+                          key={row.ticker}
+                          className="border-b border-zinc-800 last:border-0 hover:bg-zinc-900/50 transition-colors cursor-pointer"
+                          onClick={() => setSelected(row)}
+                      >
+                        <td className="py-2 px-3">
+                          <div className="flex flex-col items-start">
+                            <button
+                                type="button"
+                                className="font-mono text-zinc-200 font-medium hover:text-green-500 decoration-zinc-600 hover:decoration-green-500 underline-offset-2 underline mb-0.5"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelected(row);
+                                }}
+                            >
+                              {row.ticker}
+                            </button>
+                            <span className="text-xs text-zinc-500">
+                          {formatQuantity(displayQty)} {label}
+                        </span>
+                          </div>
+                        </td>
+                        {/* REMOVED: Separate Remaining Qty Cell */}
+
+                        <td className="py-2 px-3 text-right text-zinc-300">{formatNumber(row.avgBuyPrice, decimals)}</td>
+                        <td className="py-2 px-3 text-right text-zinc-300">{vals.investedText}</td>
+                        <td className="py-2 px-3 text-right align-top" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex flex-col items-end gap-1">
+                            <div className="flex items-center gap-2">
+                              <input type="text" inputMode="decimal" value={ps?.value ?? ''} onChange={(e) => handlePriceChange(row.ticker, e.target.value)} className="w-24 border border-zinc-600 rounded px-1 py-0.5 text-xs text-right bg-transparent text-white focus:outline-none focus:border-green-500" placeholder="Price" />
+                              <button type="button" onClick={() => handleSavePrice(row.ticker)} disabled={ps?.saving} className="px-2 py-0.5 text-xs rounded border border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700 disabled:opacity-60 transition-colors">
+                                {ps?.saving ? '...' : 'Save'}
+                              </button>
+                            </div>
+                            <div className="text-[10px] text-zinc-500">{formatUpdatedAt(ps?.updatedAt ?? null)}</div>
+                            {ps?.error && <div className="text-[10px] text-red-500">{ps.error}</div>}
+                          </div>
+                        </td>
+                        <td className="py-2 px-3 text-right text-zinc-300">{vals.marketValueText}</td>
                         <td className="py-2 px-3 text-right">
-                          <div className={`flex flex-col items-end ${pnlInfo.className}`}>
-                            <span>{pnlInfo.text}</span>
-                            {pnlInfo.roiText && pnlInfo.text !== '—' && (
-                              <span className="text-[10px] opacity-80 font-normal">
-                                ({pnlInfo.roiText})
-                              </span>
+                          <div className={`flex flex-col items-end ${vals.className}`}>
+                            <span>{vals.pnlText}</span>
+                            {vals.roiText && vals.pnlText !== '—' && (
+                                <span className="text-[10px] opacity-80 font-normal">
+                            ({vals.roiText})
+                          </span>
                             )}
                           </div>
                         </td>
                       </tr>
-                    );
-                  })}
+                  );
+                })}
+                {/* Grand Totals Row */}
+                <tr className="bg-zinc-900/80 border-t-2 border-zinc-700 font-bold text-zinc-200">
+                  <td className="py-3 px-3 text-left">Totals</td>
+                  {/* REMOVED: Total Qty Placeholder Cell */}
+                  <td className="py-3 px-3 text-right">—</td>
+                  <td className="py-3 px-3 text-right">{formatNumber(grandTotals.invested, decimals)}</td>
+                  <td className="py-3 px-3 text-right">—</td>
+                  <td className="py-3 px-3 text-right">{formatNumber(grandTotals.marketValue, decimals)}</td>
+                  <td className={`py-3 px-3 text-right ${grandTotals.pnl >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                    {formatNumber(grandTotals.pnl, decimals)}
+                  </td>
+                </tr>
                 </tbody>
               </table>
             </div>
-          </div>
-        </div>
-      )}
+        )}
 
-      {editingTrade && <EditTradeModal trade={editingTrade} onClose={() => { setEditingTrade(null); router.refresh(); }} onSwitch={handleEdit} />}
-    </>
+        {selected && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setSelected(null)}>
+              <div
+                  className="bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl max-w-xl w-full mx-4 p-5 text-sm flex flex-col max-h-[90vh]"
+                  onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between mb-4 shrink-0">
+                  <h3 className="text-base font-semibold text-white">{selected.ticker} – Lot Details</h3>
+                  <button type="button" onClick={() => setSelected(null)} className="text-xs px-2 py-1 rounded border border-zinc-700 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors">Close</button>
+                </div>
+
+                <div className="overflow-auto border border-zinc-700 rounded min-h-0">
+                  <table className="min-w-full border-collapse text-xs">
+                    <thead className="sticky top-0 bg-zinc-800 z-10">
+                    <tr className="border-b border-zinc-700 bg-zinc-800 text-zinc-300">
+                      <HeaderCell label="Buy Date" sortKey="buyDatetime" align="left" onClick={() => handleLotHeaderClick('buyDatetime')} />
+                      <HeaderCell label="Broker" sortKey="broker" align="left" onClick={() => handleLotHeaderClick('broker')} />
+                      <HeaderCell label="Buy Price" sortKey="buyPrice" onClick={() => handleLotHeaderClick('buyPrice')} />
+                      <HeaderCell label={`Original ${label}`} sortKey="originalQuantity" onClick={() => handleLotHeaderClick('originalQuantity')} />
+                      <HeaderCell label={`Remaining ${label}`} sortKey="remainingQuantity" onClick={() => handleLotHeaderClick('remainingQuantity')} />
+                      <th className="text-right py-2 px-3 font-medium">Unrealized PnL</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {sortedLots.map((lot, idx) => {
+                      const pnlInfo = computeLotPnl(lot, selected.ticker);
+                      const displayOriginal = unit === 'lots' ? lot.originalQuantity / 100 : lot.originalQuantity;
+                      const displayRemaining = unit === 'lots' ? lot.remainingQuantity / 100 : lot.remainingQuantity;
+
+                      return (
+                          <tr key={idx} onClick={() => handleEdit(lot.id)} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800 cursor-pointer transition-colors" title="Click to edit this Buy trade">
+                            <td className="py-2 px-3 text-zinc-400">{new Date(lot.buyDatetime).toLocaleDateString(undefined, { timeZone: 'UTC' })}</td>
+                            <td className="py-2 px-3 text-zinc-400 italic">{lot.broker || '—'}</td>
+                            <td className="py-2 px-3 text-right text-zinc-400">{formatNumber(lot.buyPrice, decimals)}</td>
+                            <td className="py-2 px-3 text-right text-zinc-400">{formatQuantity(displayOriginal)}</td>
+                            <td className="py-2 px-3 text-right text-zinc-300 font-medium">{formatQuantity(displayRemaining)}</td>
+                            <td className="py-2 px-3 text-right">
+                              <div className={`flex flex-col items-end ${pnlInfo.className}`}>
+                                <span>{pnlInfo.text}</span>
+                                {pnlInfo.roiText && pnlInfo.text !== '—' && (
+                                    <span className="text-[10px] opacity-80 font-normal">
+                                ({pnlInfo.roiText})
+                              </span>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                      );
+                    })}
+                    {/* Summary Row for Lot Details */}
+                    {(() => {
+                      const vals = computeRowValues(selected);
+                      const displayQty = unit === 'lots' ? selected.totalRemaining / 100 : selected.totalRemaining;
+
+                      return (
+                          <tr className="bg-zinc-800/80 border-t-2 border-zinc-600 font-bold text-zinc-200">
+                            <td className="py-2 px-3 text-left" colSpan={2}>Total</td>
+                            <td className="py-2 px-3 text-right">{formatNumber(selected.avgBuyPrice, decimals)}</td>
+                            <td className="py-2 px-3 text-right text-zinc-500">—</td>
+                            <td className="py-2 px-3 text-right">{formatQuantity(displayQty)}</td>
+                            <td className="py-2 px-3 text-right">
+                              <div className={`flex flex-col items-end ${vals.className}`}>
+                                <span>{vals.pnlText}</span>
+                                {vals.roiText && vals.pnlText !== '—' && (
+                                    <span className="text-[10px] opacity-80 font-normal">
+                                 ({vals.roiText})
+                               </span>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                      );
+                    })()}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+        )}
+
+        {editingTrade && <EditTradeModal trade={editingTrade} onClose={() => { setEditingTrade(null); router.refresh(); }} onSwitch={handleEdit} />}
+      </>
   );
 }

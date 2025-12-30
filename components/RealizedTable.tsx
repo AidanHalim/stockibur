@@ -28,7 +28,7 @@ type Trade = {
   side: 'BUY' | 'SELL';
   quantity: number;
   price: number;
-  datetime: Date; 
+  datetime: Date;
   fees: number | null;
   notes: string | null;
   broker: string | null;
@@ -43,13 +43,11 @@ type SortState<T> = { key: T; dir: SortDir }[];
 
 export default function RealizedTable({ rows }: Props) {
   const router = useRouter();
-  
+
   // Use Global Unit Preference
-  const { toDisplay, label } = useUnit();
+  const { toDisplay, label, decimals } = useUnit();
 
   const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
-  
-  // State for the "Detail" popup (showing lots for a specific ticker)
   const [selectedTicker, setSelectedTicker] = useState<string | null>(null);
 
   // Sorting State for Main Table
@@ -64,9 +62,9 @@ export default function RealizedTable({ rows }: Props) {
 
   // Generic Sort Handler
   const handleSort = <T extends string>(
-    key: T, 
-    history: SortState<T>, 
-    setHistory: (val: SortState<T>) => void
+      key: T,
+      history: SortState<T>,
+      setHistory: (val: SortState<T>) => void
   ) => {
     const currentPrimary = history[0];
     if (currentPrimary && currentPrimary.key === key) {
@@ -88,32 +86,30 @@ export default function RealizedTable({ rows }: Props) {
     const index = history.findIndex(h => h.key === targetKey);
     if (index === -1) return null;
     const dirArrow = history[index].dir === 'asc' ? '▲' : '▼';
-    
+
     return (
-      <span className={`ml-1 inline-block w-4 text-center text-[10px] ${index === 0 ? 'text-zinc-200' : 'text-zinc-500'}`}>
+        <span className={`ml-1 inline-block w-4 text-center text-[10px] ${index === 0 ? 'text-zinc-200' : 'text-zinc-500'}`}>
         {dirArrow}{index > 0 && <sup className="ml-0.5">{index + 1}</sup>}
       </span>
     );
   };
 
-  // Helper Header Cell
   const HeaderCell = ({ label, sortKey, align = 'right', onClick }: { label: string, sortKey: string, align?: 'left'|'right', onClick: () => void }) => (
-    <th className={`py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none ${align === 'left' ? 'text-left' : 'text-right'}`} onClick={onClick}>
-      <div className={`flex items-center gap-1 ${align === 'left' ? 'justify-start' : 'justify-end'}`}>
-        {label}
-        {/* Type assertion needed because HeaderCell is generic */}
-        {renderSortIndicator(
-          ['ticker', 'totalPnL', 'count'].includes(sortKey) ? summarySortHistory as any : detailSortHistory as any, 
-          sortKey
-        )}
-      </div>
-    </th>
+      <th className={`py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none ${align === 'left' ? 'text-left' : 'text-right'}`} onClick={onClick}>
+        <div className={`flex items-center gap-1 ${align === 'left' ? 'justify-start' : 'justify-end'}`}>
+          {label}
+          {/* Type assertion needed because HeaderCell is generic */}
+          {renderSortIndicator(
+              ['ticker', 'totalPnL', 'count'].includes(sortKey) ? summarySortHistory as any : detailSortHistory as any,
+              sortKey
+          )}
+        </div>
+      </th>
   );
 
-  // Group rows by ticker for the main view
   const tickerSummaries = useMemo(() => {
     const groups: Record<string, { totalPnL: number; count: number }> = {};
-    
+
     for (const row of rows) {
       if (!groups[row.ticker]) {
         groups[row.ticker] = { totalPnL: 0, count: 0 };
@@ -123,36 +119,29 @@ export default function RealizedTable({ rows }: Props) {
     }
 
     const result = Object.entries(groups)
-      .map(([ticker, data]) => ({
-        ticker,
-        totalPnL: data.totalPnL,
-        count: data.count,
-      }));
+        .map(([ticker, data]) => ({
+          ticker,
+          totalPnL: data.totalPnL,
+          count: data.count,
+        }));
 
-    // Apply Sort
     return result.sort((a, b) => {
       for (const { key, dir } of summarySortHistory) {
         let cmp = 0;
-        if (key === 'ticker') {
-          cmp = a.ticker.localeCompare(b.ticker);
-        } else if (key === 'totalPnL') {
-          cmp = a.totalPnL - b.totalPnL;
-        } else if (key === 'count') {
-          cmp = a.count - b.count;
-        }
+        if (key === 'ticker') cmp = a.ticker.localeCompare(b.ticker);
+        else if (key === 'totalPnL') cmp = a.totalPnL - b.totalPnL;
+        else if (key === 'count') cmp = a.count - b.count;
         if (cmp !== 0) return dir === 'asc' ? cmp : -cmp;
       }
       return 0;
     });
   }, [rows, summarySortHistory]);
 
-  // Filter rows for the selected ticker (for the detail modal)
   const detailRows = useMemo(() => {
     if (!selectedTicker) return [];
-    
+
     const filtered = rows.filter((r) => r.ticker === selectedTicker);
 
-    // Apply Sort
     return filtered.sort((a, b) => {
       for (const { key, dir } of detailSortHistory) {
         let valA: any = a[key];
@@ -166,7 +155,6 @@ export default function RealizedTable({ rows }: Props) {
         } else if (key === 'buyDatetime' || key === 'sellDatetime') {
           cmp = valA.getTime() - valB.getTime();
         } else {
-          // Numbers
           cmp = Number(valA) - Number(valB);
         }
 
@@ -175,6 +163,44 @@ export default function RealizedTable({ rows }: Props) {
       return 0;
     });
   }, [rows, selectedTicker, detailSortHistory]);
+
+  // Compute Totals for Detail Modal
+  const detailTotals = useMemo(() => {
+    let totalQty = 0;
+    let totalInvested = 0; // for avg buy price
+    let totalProceeds = 0; // for avg sell price
+    let totalPnL = 0;
+
+    for (const r of detailRows) {
+      totalQty += r.quantity;
+      totalInvested += r.quantity * r.buyPrice;
+      totalProceeds += r.quantity * r.sellPrice;
+      totalPnL += r.pnl;
+    }
+
+    const avgBuyPrice = totalQty > 0 ? totalInvested / totalQty : 0;
+    const avgSellPrice = totalQty > 0 ? totalProceeds / totalQty : 0;
+
+    let totalRoiText = null;
+    if (totalInvested > 0) {
+      const roi = (totalPnL / totalInvested) * 100;
+      totalRoiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
+    }
+
+    let className = 'text-zinc-400';
+    if (totalPnL > 0) className = 'text-green-500 font-semibold';
+    else if (totalPnL < 0) className = 'text-red-500 font-semibold';
+
+    return {
+      totalQty,
+      avgBuyPrice,
+      avgSellPrice,
+      totalPnL,
+      totalPnLText: formatNumber(totalPnL, decimals),
+      totalRoiText,
+      className
+    };
+  }, [detailRows, decimals]);
 
   async function handleEdit(tradeId: string) {
     try {
@@ -196,163 +222,177 @@ export default function RealizedTable({ rows }: Props) {
   }
 
   return (
-    <>
-      {rows.length === 0 ? (
-        <p className="text-sm text-zinc-500">
-          No realized PnL yet. When you sell and allocate lots, closed
-          portions will appear here.
-        </p>
-      ) : (
-        <div className="overflow-x-auto text-sm border border-zinc-800 rounded-lg">
-          <table className="min-w-full border-collapse">
-            <thead>
-              <tr className="border-b border-zinc-700 bg-zinc-900 text-zinc-300">
-                <HeaderCell label="Ticker" sortKey="ticker" align="left" onClick={() => handleSummarySort('ticker')} />
-                <HeaderCell label="Trades Closed" sortKey="count" onClick={() => handleSummarySort('count')} />
-                <HeaderCell label="Total Realized PnL" sortKey="totalPnL" onClick={() => handleSummarySort('totalPnL')} />
-              </tr>
-            </thead>
-            <tbody>
-              {tickerSummaries.map((summary) => (
-                <tr
-                  key={summary.ticker}
-                  onClick={() => setSelectedTicker(summary.ticker)}
-                  className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800 cursor-pointer transition-colors"
-                  title={`View details for ${summary.ticker}`}
-                >
-                  <td className="py-2 px-3 font-mono text-zinc-200 font-medium">
-                    {summary.ticker}
-                  </td>
-                  <td className="py-2 px-3 text-right text-zinc-400">
-                    {summary.count}
-                  </td>
-                  <td className="py-2 px-3 text-right">
-                    <span
-                      className={
-                        summary.totalPnL > 0
-                          ? 'text-green-500 font-medium'
-                          : summary.totalPnL < 0
-                          ? 'text-red-500 font-medium'
-                          : 'text-zinc-400'
-                      }
-                    >
-                      {formatNumber(summary.totalPnL, 2)}
-                    </span>
-                  </td>
+      <>
+        {rows.length === 0 ? (
+            <p className="text-sm text-zinc-500">
+              No realized PnL yet. When you sell and allocate lots, closed
+              portions will appear here.
+            </p>
+        ) : (
+            <div className="overflow-x-auto text-sm border border-zinc-800 rounded-lg">
+              <table className="min-w-full border-collapse">
+                <thead>
+                <tr className="border-b border-zinc-700 bg-zinc-900 text-zinc-300">
+                  <HeaderCell label="Ticker" sortKey="ticker" align="left" onClick={() => handleSummarySort('ticker')} />
+                  <HeaderCell label="Trades Closed" sortKey="count" onClick={() => handleSummarySort('count')} />
+                  <HeaderCell label="Total Realized PnL" sortKey="totalPnL" onClick={() => handleSummarySort('totalPnL')} />
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Detail Modal (List of closed lots for selected ticker) */}
-      {selectedTicker && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
-          onClick={() => setSelectedTicker(null)}
-        >
-          <div
-            className="bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl w-full max-w-4xl mx-4 p-6 text-sm flex flex-col max-h-[90vh]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-white">
-                {selectedTicker} – Closed Lots
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSelectedTicker(null)}
-                className="text-xs px-2 py-1 rounded border border-zinc-700 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
-              >
-                Close
-              </button>
-            </div>
-
-            <div className="overflow-x-auto border border-zinc-700 rounded flex-1">
-              <table className="min-w-full border-collapse text-xs sm:text-sm">
-                <thead className="sticky top-0 bg-zinc-800 z-10 shadow-sm">
-                  <tr className="border-b border-zinc-700 text-zinc-300">
-                    <HeaderCell label="Buy Date" sortKey="buyDatetime" align="left" onClick={() => handleDetailSort('buyDatetime')} />
-                    <HeaderCell label="Broker" sortKey="broker" align="left" onClick={() => handleDetailSort('broker')} />
-                    <HeaderCell label="Sell Date" sortKey="sellDatetime" align="left" onClick={() => handleDetailSort('sellDatetime')} />
-                    <HeaderCell label="Buy Price" sortKey="buyPrice" onClick={() => handleDetailSort('buyPrice')} />
-                    <HeaderCell label="Sell Price" sortKey="sellPrice" onClick={() => handleDetailSort('sellPrice')} />
-                    {/* UPDATED HEADER using global unit label */}
-                    <HeaderCell label={`Quantity (${label})`} sortKey="quantity" onClick={() => handleDetailSort('quantity')} />
-                    <HeaderCell label="Realized PnL" sortKey="pnl" onClick={() => handleDetailSort('pnl')} />
-                  </tr>
                 </thead>
                 <tbody>
-                  {detailRows.map((r, idx) => (
+                {tickerSummaries.map((summary) => (
                     <tr
-                      key={idx}
-                      onClick={() => handleEdit(r.sellTradeId)}
-                      className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 cursor-pointer transition-colors"
-                      title="Click to edit this Sell trade"
+                        key={summary.ticker}
+                        onClick={() => setSelectedTicker(summary.ticker)}
+                        className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800 cursor-pointer transition-colors"
+                        title={`View details for ${summary.ticker}`}
                     >
-                      <td className="py-2 px-3 text-zinc-400">
-                        {r.buyDatetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}
-                      </td>
-                      <td className="py-2 px-3 text-zinc-400 italic">
-                        {r.broker || '—'}
-                      </td>
-                      <td className="py-2 px-3 text-zinc-400">
-                        {r.sellDatetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}
+                      <td className="py-2 px-3 font-mono text-zinc-200 font-medium">
+                        {summary.ticker}
                       </td>
                       <td className="py-2 px-3 text-right text-zinc-400">
-                        {formatNumber(r.buyPrice, 2)}
-                      </td>
-                      <td className="py-2 px-3 text-right text-zinc-400">
-                        {formatNumber(r.sellPrice, 2)}
-                      </td>
-                      {/* UPDATED CELL using toDisplay for unit conversion */}
-                      <td className="py-2 px-3 text-right text-zinc-400">
-                        {formatQuantity(toDisplay(r.quantity))}
+                        {summary.count}
                       </td>
                       <td className="py-2 px-3 text-right">
-                        {(() => {
-                          let roiText: string | null = null;
-                          if (r.buyPrice > 0) {
-                            const roi = ((r.sellPrice - r.buyPrice) / r.buyPrice) * 100;
-                            roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
-                          }
-
-                          const pnlClass =
-                            r.pnl > 0
+                    <span
+                        className={
+                          summary.totalPnL > 0
                               ? 'text-green-500 font-medium'
-                              : r.pnl < 0
-                              ? 'text-red-500 font-medium'
-                              : 'text-zinc-400';
-
-                          return (
-                            <span className={pnlClass}>
-                              {formatNumber(r.pnl, 2)}
-                              {roiText && ` (${roiText})`}
-                            </span>
-                          );
-                        })()}
+                              : summary.totalPnL < 0
+                                  ? 'text-red-500 font-medium'
+                                  : 'text-zinc-400'
+                        }
+                    >
+                      {formatNumber(summary.totalPnL, decimals)}
+                    </span>
                       </td>
                     </tr>
-                  ))}
+                ))}
                 </tbody>
               </table>
             </div>
-          </div>
-        </div>
-      )}
+        )}
 
-      {/* Edit Modal (Triggered from detail rows) */}
-      {editingTrade && (
-        <EditTradeModal
-          trade={editingTrade}
-          onClose={() => {
-            setEditingTrade(null);
-            router.refresh(); 
-          }}
-          onSwitch={handleEdit} 
-        />
-      )}
-    </>
+        {selectedTicker && (
+            <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+                onClick={() => setSelectedTicker(null)}
+            >
+              <div
+                  className="bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl w-full max-w-4xl mx-4 p-6 text-sm flex flex-col max-h-[90vh]"
+                  onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-semibold text-white">
+                    {selectedTicker} – Closed Lots
+                  </h3>
+                  <button
+                      type="button"
+                      onClick={() => setSelectedTicker(null)}
+                      className="text-xs px-2 py-1 rounded border border-zinc-700 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+                  >
+                    Close
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto border border-zinc-700 rounded flex-1">
+                  <table className="min-w-full border-collapse text-xs sm:text-sm">
+                    <thead className="sticky top-0 bg-zinc-800 z-10 shadow-sm">
+                    <tr className="border-b border-zinc-700 text-zinc-300">
+                      <HeaderCell label="Buy Date" sortKey="buyDatetime" align="left" onClick={() => handleDetailSort('buyDatetime')} />
+                      <HeaderCell label="Broker" sortKey="broker" align="left" onClick={() => handleDetailSort('broker')} />
+                      <HeaderCell label="Sell Date" sortKey="sellDatetime" align="left" onClick={() => handleDetailSort('sellDatetime')} />
+                      <HeaderCell label="Buy Price" sortKey="buyPrice" onClick={() => handleDetailSort('buyPrice')} />
+                      <HeaderCell label="Sell Price" sortKey="sellPrice" onClick={() => handleDetailSort('sellPrice')} />
+                      <HeaderCell label={`Quantity (${label})`} sortKey="quantity" onClick={() => handleDetailSort('quantity')} />
+                      <HeaderCell label="Realized PnL" sortKey="pnl" onClick={() => handleDetailSort('pnl')} />
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {detailRows.map((r, idx) => (
+                        <tr
+                            key={idx}
+                            onClick={() => handleEdit(r.sellTradeId)}
+                            className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 cursor-pointer transition-colors"
+                            title="Click to edit this Sell trade"
+                        >
+                          <td className="py-2 px-3 text-zinc-400">
+                            {r.buyDatetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}
+                          </td>
+                          <td className="py-2 px-3 text-zinc-400 italic">
+                            {r.broker || '—'}
+                          </td>
+                          <td className="py-2 px-3 text-zinc-400">
+                            {r.sellDatetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}
+                          </td>
+                          <td className="py-2 px-3 text-right text-zinc-400">
+                            {formatNumber(r.buyPrice, decimals)}
+                          </td>
+                          <td className="py-2 px-3 text-right text-zinc-400">
+                            {formatNumber(r.sellPrice, decimals)}
+                          </td>
+                          <td className="py-2 px-3 text-right text-zinc-400">
+                            {formatQuantity(toDisplay(r.quantity))}
+                          </td>
+                          <td className="py-2 px-3 text-right">
+                            <div className={`flex flex-col items-end`}>
+                           <span className={
+                             r.pnl > 0 ? 'text-green-500 font-medium' : r.pnl < 0 ? 'text-red-500 font-medium' : 'text-zinc-400'
+                           }>
+                             {formatNumber(r.pnl, decimals)}
+                           </span>
+                              {(() => {
+                                let roiText: string | null = null;
+                                if (r.buyPrice > 0) {
+                                  const roi = ((r.sellPrice - r.buyPrice) / r.buyPrice) * 100;
+                                  roiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
+                                }
+                                if (!roiText) return null;
+                                return (
+                                    <span className={`text-[10px] opacity-80 font-normal ${
+                                        r.pnl > 0 ? 'text-green-500' : r.pnl < 0 ? 'text-red-500' : 'text-zinc-500'
+                                    }`}>
+                                  ({roiText})
+                                </span>
+                                );
+                              })()}
+                            </div>
+                          </td>
+                        </tr>
+                    ))}
+                    {/* Summary Row */}
+                    <tr className="bg-zinc-800/80 border-t-2 border-zinc-600 font-bold text-zinc-200">
+                      <td className="py-2 px-3 text-left" colSpan={3}>Total</td>
+                      <td className="py-2 px-3 text-right">{formatNumber(detailTotals.avgBuyPrice, decimals)}</td>
+                      <td className="py-2 px-3 text-right">{formatNumber(detailTotals.avgSellPrice, decimals)}</td>
+                      <td className="py-2 px-3 text-right">{formatQuantity(toDisplay(detailTotals.totalQty))}</td>
+                      <td className="py-2 px-3 text-right">
+                        <div className={`flex flex-col items-end ${detailTotals.className}`}>
+                          <span>{detailTotals.totalPnLText}</span>
+                          {detailTotals.totalRoiText && (
+                              <span className="text-[10px] opacity-80 font-normal">
+                                ({detailTotals.totalRoiText})
+                              </span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+        )}
+
+        {editingTrade && (
+            <EditTradeModal
+                trade={editingTrade}
+                onClose={() => {
+                  setEditingTrade(null);
+                  router.refresh();
+                }}
+                onSwitch={handleEdit}
+            />
+        )}
+      </>
   );
 }
