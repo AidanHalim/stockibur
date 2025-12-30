@@ -98,7 +98,6 @@ export default function RealizedTable({ rows }: Props) {
       <th className={`py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none ${align === 'left' ? 'text-left' : 'text-right'}`} onClick={onClick}>
         <div className={`flex items-center gap-1 ${align === 'left' ? 'justify-start' : 'justify-end'}`}>
           {label}
-          {/* Type assertion needed because HeaderCell is generic */}
           {renderSortIndicator(
               ['ticker', 'totalPnL', 'count'].includes(sortKey) ? summarySortHistory as any : detailSortHistory as any,
               sortKey
@@ -136,6 +135,11 @@ export default function RealizedTable({ rows }: Props) {
       return 0;
     });
   }, [rows, summarySortHistory]);
+
+  // Calculate Grand Total PnL
+  const grandTotalPnL = useMemo(() => {
+    return rows.reduce((sum, row) => sum + row.pnl, 0);
+  }, [rows]);
 
   const detailRows = useMemo(() => {
     if (!selectedTicker) return [];
@@ -267,6 +271,16 @@ export default function RealizedTable({ rows }: Props) {
                       </td>
                     </tr>
                 ))}
+                {/* Grand Totals Row */}
+                <tr className="bg-zinc-900/80 border-t-2 border-zinc-700 font-bold text-zinc-200">
+                  <td className="py-2 px-3 text-left">Totals</td>
+                  <td className="py-2 px-3 text-right text-zinc-500">—</td>
+                  <td className="py-2 px-3 text-right">
+                  <span className={grandTotalPnL >= 0 ? 'text-green-500' : 'text-red-500'}>
+                    {formatNumber(grandTotalPnL, decimals)}
+                  </span>
+                  </td>
+                </tr>
                 </tbody>
               </table>
             </div>
