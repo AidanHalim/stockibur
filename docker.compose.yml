@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  # 1. The Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: lot-tracker-db
+    restart: always
+    environment:
+      POSTGRES_USER: myuser       # Change this
+      POSTGRES_PASSWORD: mypassword # Change this
+      POSTGRES_DB: lottracker
+    volumes:
+      - ./postgres-data:/var/lib/postgresql/data
+    networks:
+      - lt-network
+
+  # 2. Your App
+  app:
+    image: lot-tracker:latest
+    container_name: lot-tracker-app
+    restart: always
+    depends_on:
+      - postgres
+    environment:
+      # Connect to the 'postgres' service defined above
+      DATABASE_URL: "postgresql://myuser:mypassword@postgres:5432/lottracker"
+      # Generate a random string for this
+      AUTH_SECRET: "complex_random_string_here" 
+    ports:
+      - "3000:3000"
+    networks:
+      - lt-network
+
+networks:
+  lt-network:
+    driver: bridge
