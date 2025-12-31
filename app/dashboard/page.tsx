@@ -1,11 +1,8 @@
 import { prisma } from '@/lib/db';
-import AddTradePanel from '@/components/AddTradePanel';
-import InventoryTable, {
-  InventorySummary,
-  InventoryLotForClient,
-} from '@/components/InventoryTable';
-import RealizedTable, { RealizedRow } from '@/components/RealizedTable';
-import { formatNumber } from '@/lib/format';
+import DashboardClient from '@/components/DashboardClient';
+import { InventorySummary, InventoryLotForClient } from '@/components/InventoryTable';
+import { RealizedRow } from '@/components/RealizedTable';
+import { formatNumber } from '@/lib/format'; // Helper used in calculations if needed, but logic is moved
 import { getCurrentUserId } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 
@@ -16,7 +13,8 @@ export default async function DashboardPage() {
   if (!userId) {
     redirect('/login');
   }
-  // Fetch base data SEQUENTIALLY (Supabase free pool is tiny)
+
+  // Fetch base data
   const buysWithMatchesRaw = await prisma.trade.findMany({
     where: { userId, side: 'BUY' },
     orderBy: { datetime: 'asc' },
@@ -40,12 +38,12 @@ export default async function DashboardPage() {
   // --- Inventory lots (per BUY) ---
   const inventoryLotsRaw = (buysWithMatchesRaw as any[]).flatMap((buy: any) => {
     const matchedQty: number = (buy.buyMatches ?? []).reduce(
-      (sum: number, m: any) => sum + m.quantity,
-      0,
+        (sum: number, m: any) => sum + m.quantity,
+        0,
     );
     const remainingQty: number = buy.quantity - matchedQty;
 
-    if (remainingQty <= 0) return [];
+    if (remainingQty <= 0.000001) return [];
 
     return [
       {
@@ -55,19 +53,19 @@ export default async function DashboardPage() {
         buyPrice: buy.price as number,
         originalQuantity: buy.quantity as number,
         remainingQuantity: remainingQty,
-        broker: buy.broker as string | undefined, // Pass broker
+        broker: buy.broker as string | undefined,
       },
     ];
   });
 
-  // Group inventory lots by ticker -> summary + details for modal
+  // Group inventory lots by ticker -> summary
   const summaryMap = new Map<
-    string,
-    {
-      totalRemaining: number;
-      totalCost: number;
-      lots: InventoryLotForClient[];
-    }
+      string,
+      {
+        totalRemaining: number;
+        totalCost: number;
+        lots: InventoryLotForClient[];
+      }
   >();
 
   for (const lot of inventoryLotsRaw) {
@@ -91,23 +89,23 @@ export default async function DashboardPage() {
       buyPrice: lot.buyPrice,
       originalQuantity: lot.originalQuantity,
       remainingQuantity: lot.remainingQuantity,
-      broker: lot.broker, // Pass broker
+      broker: lot.broker,
     });
   }
 
   let inventorySummaries: InventorySummary[] = Array.from(
-    summaryMap.entries(),
+      summaryMap.entries(),
   )
-    .map(([ticker, data]) => ({
-      ticker,
-      totalRemaining: data.totalRemaining,
-      avgBuyPrice:
-        data.totalRemaining > 0 ? data.totalCost / data.totalRemaining : 0,
-      lots: data.lots,
-      initialCurrentPrice: null,
-      initialUpdatedAt: null,
-    }))
-    .sort((a, b) => a.ticker.localeCompare(b.ticker));
+      .map(([ticker, data]) => ({
+        ticker,
+        totalRemaining: data.totalRemaining,
+        avgBuyPrice:
+            data.totalRemaining > 0 ? data.totalCost / data.totalRemaining : 0,
+        lots: data.lots,
+        initialCurrentPrice: null,
+        initialUpdatedAt: null,
+      }))
+      .sort((a, b) => a.ticker.localeCompare(b.ticker));
 
   // Attach current prices (if any) from TickerPrice
   if (inventorySummaries.length > 0) {
@@ -122,8 +120,8 @@ export default async function DashboardPage() {
       });
 
       const priceMap = new Map<
-        string,
-        { price: number; updatedAt: string }
+          string,
+          { price: number; updatedAt: string }
       >();
       for (const tp of tickerPrices) {
         priceMap.set(tp.ticker, {
@@ -163,53 +161,18 @@ export default async function DashboardPage() {
       buyDatetime: buy.datetime as Date,
       sellDatetime: sell.datetime as Date,
       pnl,
-      broker: buy.broker as string | undefined, // Pass broker from BUY trade
+      broker: buy.broker as string | undefined,
     };
   });
 
   realizedRows.sort(
-    (a, b) => a.sellDatetime.getTime() - b.sellDatetime.getTime(),
+      (a, b) => a.sellDatetime.getTime() - b.sellDatetime.getTime(),
   );
 
-  const totalRealizedPnl = realizedRows.reduce((sum, r) => sum + r.pnl, 0);
-
   return (
-    <div className="w-full max-w-4xl mx-auto px-4 py-8 space-y-8">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold text-white">Dashboard</h1>
-      </div>
-
-      <section className="flex justify-center my-4">
-        <AddTradePanel />
-      </section>
-
-      <section>
-        <div className="flex items-center justify-between mb-2">
-          <h2 className="text-lg font-medium text-white">Inventory (Unrealized)</h2>
-        </div>
-        <InventoryTable summaries={inventorySummaries} />
-      </section>
-
-      <section>
-        <div className="flex items-center justify-between mb-2">
-          <h2 className="text-lg font-medium text-white">Realized (Closed Lots)</h2>
-          <div className="text-sm text-zinc-400">
-            Total Realized PnL:{' '}
-            <span
-              className={
-                totalRealizedPnl > 0
-                  ? 'text-green-500 font-semibold'
-                  : totalRealizedPnl < 0
-                  ? 'text-red-500 font-semibold'
-                  : 'font-semibold text-white'
-              }
-            >
-              {formatNumber(totalRealizedPnl, 2)}
-            </span>
-          </div>
-        </div>
-        <RealizedTable rows={realizedRows} />
-      </section>
-    </div>
+      <DashboardClient
+          inventorySummaries={inventorySummaries}
+          realizedRows={realizedRows}
+      />
   );
 }
