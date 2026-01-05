@@ -88,16 +88,17 @@ export default function RealizedTable({ rows }: Props) {
     const dirArrow = history[index].dir === 'asc' ? '▲' : '▼';
 
     return (
-        <span className={`ml-1 inline-block w-4 text-center text-[10px] ${index === 0 ? 'text-zinc-200' : 'text-zinc-500'}`}>
+        <span className={`ml-1 inline-block w-4 text-center text-[10px] ${index === 0 ? 'text-foreground' : 'text-muted'}`}>
         {dirArrow}{index > 0 && <sup className="ml-0.5">{index + 1}</sup>}
       </span>
     );
   };
 
   const HeaderCell = ({ label, sortKey, align = 'right', onClick }: { label: string, sortKey: string, align?: 'left'|'right', onClick: () => void }) => (
-      <th className={`py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none ${align === 'left' ? 'text-left' : 'text-right'}`} onClick={onClick}>
+      <th className={`py-2 px-3 font-medium cursor-pointer hover:bg-muted/10 select-none ${align === 'left' ? 'text-left' : 'text-right'}`} onClick={onClick}>
         <div className={`flex items-center gap-1 ${align === 'left' ? 'justify-start' : 'justify-end'}`}>
           {label}
+          {/* Type assertion needed because HeaderCell is generic */}
           {renderSortIndicator(
               ['ticker', 'totalPnL', 'count'].includes(sortKey) ? summarySortHistory as any : detailSortHistory as any,
               sortKey
@@ -191,7 +192,7 @@ export default function RealizedTable({ rows }: Props) {
       totalRoiText = `${roi >= 0 ? '+' : ''}${formatNumber(roi, 2)}%`;
     }
 
-    let className = 'text-zinc-400';
+    let className = 'text-muted';
     if (totalPnL > 0) className = 'text-green-500 font-semibold';
     else if (totalPnL < 0) className = 'text-red-500 font-semibold';
 
@@ -228,15 +229,15 @@ export default function RealizedTable({ rows }: Props) {
   return (
       <>
         {rows.length === 0 ? (
-            <p className="text-sm text-zinc-500">
+            <p className="text-sm text-muted">
               No realized PnL yet. When you sell and allocate lots, closed
               portions will appear here.
             </p>
         ) : (
-            <div className="overflow-x-auto text-sm border border-zinc-800 rounded-lg">
+            <div className="overflow-x-auto text-sm border border-border rounded-lg">
               <table className="min-w-full border-collapse">
                 <thead>
-                <tr className="border-b border-zinc-700 bg-zinc-900 text-zinc-300">
+                <tr className="border-b border-border bg-card text-muted">
                   <HeaderCell label="Ticker" sortKey="ticker" align="left" onClick={() => handleSummarySort('ticker')} />
                   <HeaderCell label="Trades Closed" sortKey="count" onClick={() => handleSummarySort('count')} />
                   <HeaderCell label="Total Realized PnL" sortKey="totalPnL" onClick={() => handleSummarySort('totalPnL')} />
@@ -247,13 +248,13 @@ export default function RealizedTable({ rows }: Props) {
                     <tr
                         key={summary.ticker}
                         onClick={() => setSelectedTicker(summary.ticker)}
-                        className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800 cursor-pointer transition-colors"
+                        className="border-b border-border last:border-0 hover:bg-muted/5 cursor-pointer transition-colors"
                         title={`View details for ${summary.ticker}`}
                     >
-                      <td className="py-2 px-3 font-mono text-zinc-200 font-medium">
+                      <td className="py-2 px-3 font-mono text-foreground font-medium">
                         {summary.ticker}
                       </td>
-                      <td className="py-2 px-3 text-right text-zinc-400">
+                      <td className="py-2 px-3 text-right text-muted">
                         {summary.count}
                       </td>
                       <td className="py-2 px-3 text-right">
@@ -263,7 +264,7 @@ export default function RealizedTable({ rows }: Props) {
                               ? 'text-green-500 font-medium'
                               : summary.totalPnL < 0
                                   ? 'text-red-500 font-medium'
-                                  : 'text-zinc-400'
+                                  : 'text-muted'
                         }
                     >
                       {formatNumber(summary.totalPnL, decimals)}
@@ -272,9 +273,9 @@ export default function RealizedTable({ rows }: Props) {
                     </tr>
                 ))}
                 {/* Grand Totals Row */}
-                <tr className="bg-zinc-900/80 border-t-2 border-zinc-700 font-bold text-zinc-200">
+                <tr className="bg-card/80 border-t-2 border-border font-bold text-foreground">
                   <td className="py-2 px-3 text-left">Totals</td>
-                  <td className="py-2 px-3 text-right text-zinc-500">—</td>
+                  <td className="py-2 px-3 text-right text-muted">—</td>
                   <td className="py-2 px-3 text-right">
                   <span className={grandTotalPnL >= 0 ? 'text-green-500' : 'text-red-500'}>
                     {formatNumber(grandTotalPnL, decimals)}
@@ -292,26 +293,26 @@ export default function RealizedTable({ rows }: Props) {
                 onClick={() => setSelectedTicker(null)}
             >
               <div
-                  className="bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl w-full max-w-4xl mx-4 p-6 text-sm flex flex-col max-h-[90vh]"
+                  className="bg-card border border-border rounded-lg shadow-2xl w-full max-w-4xl mx-4 p-6 text-sm flex flex-col max-h-[90vh]"
                   onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-semibold text-white">
+                  <h3 className="text-lg font-semibold text-foreground">
                     {selectedTicker} – Closed Lots
                   </h3>
                   <button
                       type="button"
                       onClick={() => setSelectedTicker(null)}
-                      className="text-xs px-2 py-1 rounded border border-zinc-700 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+                      className="text-xs px-2 py-1 rounded border border-border text-muted hover:text-foreground hover:bg-border transition-colors"
                   >
                     Close
                   </button>
                 </div>
 
-                <div className="overflow-x-auto border border-zinc-700 rounded flex-1">
+                <div className="overflow-x-auto border border-border rounded flex-1">
                   <table className="min-w-full border-collapse text-xs sm:text-sm">
-                    <thead className="sticky top-0 bg-zinc-800 z-10 shadow-sm">
-                    <tr className="border-b border-zinc-700 text-zinc-300">
+                    <thead className="sticky top-0 bg-card z-10 shadow-sm">
+                    <tr className="border-b border-border text-muted">
                       <HeaderCell label="Buy Date" sortKey="buyDatetime" align="left" onClick={() => handleDetailSort('buyDatetime')} />
                       <HeaderCell label="Broker" sortKey="broker" align="left" onClick={() => handleDetailSort('broker')} />
                       <HeaderCell label="Sell Date" sortKey="sellDatetime" align="left" onClick={() => handleDetailSort('sellDatetime')} />
@@ -326,31 +327,31 @@ export default function RealizedTable({ rows }: Props) {
                         <tr
                             key={idx}
                             onClick={() => handleEdit(r.sellTradeId)}
-                            className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 cursor-pointer transition-colors"
+                            className="border-b border-border last:border-0 hover:bg-muted/5 cursor-pointer transition-colors"
                             title="Click to edit this Sell trade"
                         >
-                          <td className="py-2 px-3 text-zinc-400">
+                          <td className="py-2 px-3 text-muted">
                             {r.buyDatetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}
                           </td>
-                          <td className="py-2 px-3 text-zinc-400 italic">
+                          <td className="py-2 px-3 text-muted italic">
                             {r.broker || '—'}
                           </td>
-                          <td className="py-2 px-3 text-zinc-400">
+                          <td className="py-2 px-3 text-muted">
                             {r.sellDatetime.toLocaleDateString(undefined, { timeZone: 'UTC' })}
                           </td>
-                          <td className="py-2 px-3 text-right text-zinc-400">
+                          <td className="py-2 px-3 text-right text-muted">
                             {formatNumber(r.buyPrice, decimals)}
                           </td>
-                          <td className="py-2 px-3 text-right text-zinc-400">
+                          <td className="py-2 px-3 text-right text-muted">
                             {formatNumber(r.sellPrice, decimals)}
                           </td>
-                          <td className="py-2 px-3 text-right text-zinc-400">
+                          <td className="py-2 px-3 text-right text-muted">
                             {formatQuantity(toDisplay(r.quantity))}
                           </td>
                           <td className="py-2 px-3 text-right">
                             <div className={`flex flex-col items-end`}>
                            <span className={
-                             r.pnl > 0 ? 'text-green-500 font-medium' : r.pnl < 0 ? 'text-red-500 font-medium' : 'text-zinc-400'
+                             r.pnl > 0 ? 'text-green-500 font-medium' : r.pnl < 0 ? 'text-red-500 font-medium' : 'text-muted'
                            }>
                              {formatNumber(r.pnl, decimals)}
                            </span>
@@ -363,7 +364,7 @@ export default function RealizedTable({ rows }: Props) {
                                 if (!roiText) return null;
                                 return (
                                     <span className={`text-[10px] opacity-80 font-normal ${
-                                        r.pnl > 0 ? 'text-green-500' : r.pnl < 0 ? 'text-red-500' : 'text-zinc-500'
+                                        r.pnl > 0 ? 'text-green-500' : r.pnl < 0 ? 'text-red-500' : 'text-muted'
                                     }`}>
                                   ({roiText})
                                 </span>
@@ -374,7 +375,7 @@ export default function RealizedTable({ rows }: Props) {
                         </tr>
                     ))}
                     {/* Summary Row */}
-                    <tr className="bg-zinc-800/80 border-t-2 border-zinc-600 font-bold text-zinc-200">
+                    <tr className="bg-card/80 border-t-2 border-border font-bold text-foreground">
                       <td className="py-2 px-3 text-left" colSpan={3}>Total</td>
                       <td className="py-2 px-3 text-right">{formatNumber(detailTotals.avgBuyPrice, decimals)}</td>
                       <td className="py-2 px-3 text-right">{formatNumber(detailTotals.avgSellPrice, decimals)}</td>
@@ -397,6 +398,7 @@ export default function RealizedTable({ rows }: Props) {
             </div>
         )}
 
+        {/* Edit Modal (Triggered from detail rows) */}
         {editingTrade && (
             <EditTradeModal
                 trade={editingTrade}

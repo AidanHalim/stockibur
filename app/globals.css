@@ -1,33 +1,43 @@
 @import "tailwindcss";
 
 :root {
-  /* Force dark theme defaults to match your app's look */
-  --background: #000000;
-  --foreground: #e4e4e7; /* This matches text-zinc-200 */
+  /* LIGHT MODE VARIABLES */
+  --bg-main: #ffffff;
+  --bg-card: #f4f4f5; /* zinc-100 */
+  --bg-input: #ffffff;
+  --text-main: #18181b; /* zinc-900 */
+  --text-muted: #71717a; /* zinc-500 */
+  --border: #e4e4e7; /* zinc-200 */
+  --header-bg: rgba(255, 255, 255, 0.80);
+}
+
+.dark {
+  /* DARK MODE VARIABLES */
+  --bg-main: #000000;
+  --bg-card: #18181b; /* zinc-900 */
+  --bg-input: #18181b;
+  --text-main: #e4e4e7; /* zinc-200 */
+  --text-muted: #a1a1aa; /* zinc-400 */
+  --border: #27272a; /* zinc-800 */
+  --header-bg: rgba(0, 0, 0, 0.5);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background: var(--bg-main);
+  --color-card: var(--bg-card);
+  --color-input: var(--bg-input);
+  --color-foreground: var(--text-main);
+  --color-muted: var(--text-muted);
+  --color-border: var(--border);
+  --color-header: var(--header-bg);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-/* Optional: If you want to support light mode later, keep this. 
-   But for now, the app is designed as dark-first. */
-@media (prefers-color-scheme: light) {
-  /* You can leave this empty or comment it out to enforce dark mode everywhere */
-  /* :root {
-    --background: #ffffff;
-    --foreground: #171717;
-  } */
-}
-
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--bg-main);
+  color: var(--text-main);
   font-family: Arial, Helvetica, sans-serif;
-  
-  /* CHANGE: Match layout.tsx exactly */
-  @apply bg-black text-zinc-200 antialiased;
+  @apply antialiased transition-colors duration-200;
 }

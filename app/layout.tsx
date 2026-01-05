@@ -48,8 +48,8 @@ export default async function RootLayout({
         <html lang="en">
         <body className="bg-black text-zinc-200 antialiased min-h-screen flex flex-col">
         <UnitProvider initialUnit={preferredUnit} initialShowDecimals={showDecimals}>
-            <header className="border-b border-zinc-800 bg-black/50 backdrop-blur-sm sticky top-0 z-30">
-                <HeaderNav />
+            <header className="border-b border-border bg-header backdrop-blur-sm sticky top-0 z-30 transition-colors duration-200">
+                <HeaderNav/>
             </header>
             <main className="flex-1">{children}</main>
             <Analytics />

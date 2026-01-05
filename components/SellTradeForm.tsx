@@ -32,10 +32,9 @@ type Props = {
 export default function SellTradeForm({ initialTicker = '' }: Props) {
   const router = useRouter();
 
-  const { unit, toRaw, toDisplay, label, decimals } = useUnit(); // Added decimals
+  const { unit, toRaw, toDisplay, label, decimals } = useUnit();
 
   const [tickers, setTickers] = useState<OpenTicker[]>([]);
-  // NEW: Initialize with prop
   const [selectedTicker, setSelectedTicker] = useState(initialTicker);
 
   const [price, setPrice] = useState('');
@@ -325,35 +324,35 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
         <button
             type="submit"
             disabled={submitting}
-            className="w-full mb-2 px-4 py-2 text-sm rounded bg-red-600 text-white font-medium hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+            className="w-full mb-2 px-4 py-2 text-sm rounded bg-green-600 text-white font-medium hover:bg-green-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
         >
           {submitting ? 'Saving...' : 'Add Sell'}
         </button>
 
-        {error && <div className="text-sm text-red-400 border border-red-900 bg-red-900/20 px-3 py-2 rounded">{error}</div>}
-        {success && <div className="text-sm text-green-400 border border-green-900 bg-green-900/20 px-3 py-2 rounded">{success}</div>}
+        {error && <div className="text-sm text-red-500 border border-red-500/30 bg-red-500/10 px-3 py-2 rounded">{error}</div>}
+        {success && <div className="text-sm text-green-500 border border-green-500/30 bg-green-500/10 px-3 py-2 rounded">{success}</div>}
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-gray-400">Ticker</label>
-            <select value={selectedTicker} onChange={(e) => { setSelectedTicker(e.target.value); }} className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-zinc-900 text-white focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500" disabled={loadingTickers}>
+            <label className="block text-xs font-medium text-muted">Ticker</label>
+            <select value={selectedTicker} onChange={(e) => { setSelectedTicker(e.target.value); }} className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500" disabled={loadingTickers}>
               <option value="">{loadingTickers ? 'Loading...' : 'Select ticker'}</option>
               {tickers.map((t) => <option key={t.ticker} value={t.ticker}>{t.ticker}</option>)}
             </select>
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-gray-400">Total Quantity ({label})</label>
+            <label className="block text-xs font-medium text-muted">Total Quantity ({label})</label>
             <input
                 type="text"
                 readOnly
                 value={formatInput(rawSellQty.toString())}
-                className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-zinc-800 text-zinc-300 cursor-not-allowed focus:outline-none"
+                className="w-full border border-border rounded px-3 py-2 text-sm bg-muted text-muted-foreground cursor-not-allowed focus:outline-none"
                 placeholder="0"
             />
             {maxSellQty != null && selectedTicker && (
-                <p className="mt-1 text-xs text-gray-500">
-                  Max: <span className="font-semibold text-gray-300">
+                <p className="mt-1 text-xs text-muted">
+                  Max: <span className="font-semibold text-foreground">
                 {formatNumber(toDisplay(maxSellQty), decimals)} {label}
               </span>
                 </p>
@@ -363,48 +362,49 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-gray-400">Price (per share)</label>
+            <label className="block text-xs font-medium text-muted">Price (per share)</label>
             <input
                 type="text"
                 inputMode="decimal"
                 value={price}
                 onChange={(e) => setPrice(formatInput(e.target.value))}
-                className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500"
+                className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
                 placeholder="Leave empty to set per-lot"
             />
           </div>
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-gray-400">Date</label>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500 [color-scheme:dark]" />
+            <label className="block text-xs font-medium text-muted">Date</label>
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500 [color-scheme:dark] dark:[color-scheme:dark] light:[color-scheme:light]" />
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-gray-400">Fees (optional)</label>
+            <label className="block text-xs font-medium text-muted">Fees (optional)</label>
             <input
                 type="text"
                 inputMode="decimal"
                 value={fees}
                 onChange={(e) => setFees(formatInput(e.target.value))}
-                className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500"
+                className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
             />
           </div>
-          <div className="space-y-1"><label className="block text-xs font-medium text-gray-400">Notes (optional)</label><input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500" placeholder="e.g. partial exit" /></div>
+          <div className="space-y-1"><label className="block text-xs font-medium text-muted">Notes (optional)</label><input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500" placeholder="e.g. partial exit" /></div>
         </div>
 
-        <div className="mt-4 border-t border-zinc-800 pt-4">
-          <h3 className="text-xs font-semibold mb-2 text-gray-300">
+        <div className="mt-4 border-t border-border pt-4">
+          <h3 className="text-xs font-semibold mb-2 text-foreground">
             Allocate sell quantity ({label})
           </h3>
-          {allocationError && <p className="text-xs text-red-400 mb-2">{allocationError}</p>}
+          {allocationError && <p className="text-xs text-red-500 mb-2">{allocationError}</p>}
 
-          {loadingLots ? <p className="text-xs text-gray-500">Loading lots…</p> : !openLots || !openLots.length ? <p className="text-xs text-gray-500">{selectedTicker ? 'No open lots.' : 'Select a ticker.'}</p> : (
-              /* REMOVED: max-height and overflow-y-auto to allow full scrolling in parent modal */
-              <div className="overflow-x-auto text-xs border border-zinc-700 rounded">
+          {loadingLots ? <p className="text-xs text-muted">Loading lots…</p> : !openLots || !openLots.length ? <p className="text-xs text-muted">{selectedTicker ? 'No open lots.' : 'Select a ticker.'}</p> : (
+              // CHANGE: Removed max-h and overflow-y to allow table to expand fully
+              <div className="overflow-x-auto text-xs border border-border rounded">
                 <table className="min-w-full border-collapse">
-                  <thead className="bg-zinc-800 text-gray-300">
-                  <tr className="border-b border-zinc-700">
+                  {/* CHANGE: Removed sticky top-0 */}
+                  <thead className="bg-muted/50 text-muted">
+                  <tr className="border-b border-border">
                     <th className="text-left py-2 px-3 font-medium">Buy Date</th>
                     <th className="text-left py-2 px-3 font-medium">Broker</th>
                     <th className="text-right py-2 px-3 font-medium">Buy Price</th>
@@ -435,11 +435,11 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
                     const displayRemaining = toDisplay(lot.remainingQuantity);
 
                     return (
-                        <tr key={lot.buyTradeId} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 transition-colors">
-                          <td className="py-2 px-3 text-gray-300">{new Date(lot.buyDatetime).toLocaleDateString(undefined, { timeZone: 'UTC' })}</td>
-                          <td className="py-2 px-3 text-gray-400 italic">{lot.broker || '—'}</td>
-                          <td className="py-2 px-3 text-right text-gray-300">{formatNumber(lot.buyPrice, decimals)}</td>
-                          <td className="py-2 px-3 text-right text-gray-300">{formatNumber(displayRemaining, 0)}</td>
+                        <tr key={lot.buyTradeId} className="border-b border-border last:border-0 hover:bg-muted/10 transition-colors">
+                          <td className="py-2 px-3 text-muted">{new Date(lot.buyDatetime).toLocaleDateString(undefined, { timeZone: 'UTC' })}</td>
+                          <td className="py-2 px-3 text-muted italic">{lot.broker || '—'}</td>
+                          <td className="py-2 px-3 text-right text-muted">{formatNumber(lot.buyPrice, decimals)}</td>
+                          <td className="py-2 px-3 text-right text-muted">{formatNumber(displayRemaining, 0)}</td>
 
                           <td className="py-2 px-3 text-right">
                             <input
@@ -447,7 +447,7 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
                                 inputMode="decimal"
                                 value={allocations[lot.buyTradeId] ?? ''}
                                 onChange={(e) => handleAllocationChange(lot.buyTradeId, e.target.value)}
-                                className="w-20 border border-zinc-600 rounded px-1 py-0.5 text-xs bg-transparent text-white focus:outline-none focus:border-red-500 text-right"
+                                className="w-20 border border-border rounded px-1 py-0.5 text-xs bg-input text-foreground focus:outline-none focus:border-green-500 text-right"
                             />
                           </td>
 
@@ -458,7 +458,7 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
                                 value={price ? price : (allocationPrices[lot.buyTradeId] ?? '')}
                                 onChange={(e) => handleAllocationPriceChange(lot.buyTradeId, e.target.value)}
                                 disabled={!!price}
-                                className={`w-20 border border-zinc-600 rounded px-1 py-0.5 text-xs bg-transparent text-white focus:outline-none focus:border-red-500 text-right ${!!price ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                className={`w-20 border border-border rounded px-1 py-0.5 text-xs bg-input text-foreground focus:outline-none focus:border-green-500 text-right ${!!price ? 'opacity-50 cursor-not-allowed' : ''}`}
                                 placeholder="Price"
                             />
                           </td>
@@ -473,7 +473,7 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
                                 </span>
                                   )}
                           </span>
-                            ) : <span className="text-gray-600">—</span>}
+                            ) : <span className="text-muted">—</span>}
                           </td>
                         </tr>
                     );
@@ -484,12 +484,12 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
           )}
         </div>
 
-        <div className="bg-zinc-800/50 border border-zinc-700 rounded p-3 text-sm space-y-1 mt-4">
-          <div className="flex justify-between text-gray-400">
+        <div className="bg-card border border-border rounded p-3 text-sm space-y-1 mt-4">
+          <div className="flex justify-between text-muted">
             <span>Total Proceeds:</span>
-            <span className="text-white font-medium">{formatNumber(calculatedTotalSaleValue, decimals)}</span>
+            <span className="text-foreground font-medium">{formatNumber(calculatedTotalSaleValue, decimals)}</span>
           </div>
-          <div className="flex justify-between text-gray-300 font-medium pt-2 border-t border-zinc-700">
+          <div className="flex justify-between text-muted font-medium pt-2 border-t border-border">
             <span>Est. Realized PnL:</span>
             <span className={totalProjectedPnL >= 0 ? 'text-green-500' : 'text-red-500'}>
             {formatNumber(totalProjectedPnL, decimals)}
@@ -497,14 +497,6 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
           </span>
           </div>
         </div>
-
-        <button
-            type="submit"
-            disabled={submitting}
-            className="w-full mt-2 px-4 py-2 text-sm rounded bg-red-600 text-white font-medium hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
-        >
-          {submitting ? 'Saving...' : 'Add Sell'}
-        </button>
       </form>
   );
 }

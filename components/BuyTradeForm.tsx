@@ -61,7 +61,7 @@ export default function BuyTradeForm() {
             const unique = Array.from(new Set(trades.map((t: any) => t.ticker))).sort() as string[];
             setHistoryTickers(unique);
             const uniqueBrokers = Array.from(
-              new Set(trades.map((t: any) => t.broker).filter((b) => b && typeof b === 'string'))
+                new Set(trades.map((t: any) => t.broker).filter((b) => b && typeof b === 'string'))
             ).sort() as string[];
             setHistoryBrokers(uniqueBrokers);
           }
@@ -132,7 +132,7 @@ export default function BuyTradeForm() {
 
   const rawQty = getRawValue(quantity) || 0;
   const actualShares = toRaw(rawQty);
-  
+
   const priceNum = getRawValue(price) || 0;
   const feesNum = getRawValue(fees) || 0;
   const totalValue = actualShares * priceNum;
@@ -199,150 +199,165 @@ export default function BuyTradeForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Submit Button Moved to Top */}
-      <button
-        type="submit"
-        disabled={submitting}
-        className="w-full mb-2 px-4 py-2 text-sm rounded bg-green-600 text-white font-medium hover:bg-green-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
-      >
-        {submitting ? 'Saving...' : 'Add Buy'}
-      </button>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Submit Button Moved to Top */}
+        <button
+            type="submit"
+            disabled={submitting}
+            className="w-full mb-2 px-4 py-2 text-sm rounded bg-green-600 text-white font-medium hover:bg-green-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+        >
+          {submitting ? 'Saving...' : 'Add Buy'}
+        </button>
 
-      {error && (
-        <div className="text-sm text-red-400 border border-red-900 bg-red-900/20 px-3 py-2 rounded">
-          {error}
-        </div>
-      )}
-      {success && (
-        <div className="text-sm text-green-400 border border-green-900 bg-green-900/20 px-3 py-2 rounded">
-          {success}
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-1 relative" ref={wrapperRef}>
-          <label className="block text-xs font-medium text-gray-400">Ticker</label>
-          <input
-            type="text"
-            value={ticker}
-            onFocus={() => setShowSuggestions(true)}
-            onChange={(e) => {
-              setTicker(e.target.value.toUpperCase());
-              setShowSuggestions(true);
-            }}
-            className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
-            placeholder="AAPL"
-            autoComplete="off"
-          />
-          {showSuggestions && filteredTickers.length > 0 && (
-            <ul className="absolute z-10 w-full mt-1 bg-zinc-900 border border-zinc-700 rounded shadow-lg max-h-48 overflow-auto">
-              {filteredTickers.map((t) => (
-                <li key={t} className="px-3 py-2 text-sm text-gray-300 hover:bg-zinc-800 hover:text-white cursor-pointer font-mono" onClick={() => handleSelectTicker(t)}>
-                  {t}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className="space-y-1">
-          <label className="block text-xs font-medium text-gray-400">Quantity ({label})</label>
-          <input
-            type="text"
-            inputMode="decimal"
-            value={quantity}
-            onChange={(e) => setQuantity(formatInput(e.target.value))}
-            className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
-          />
-          {unit === 'lots' && rawQty > 0 && (
-            <div className="text-[10px] text-zinc-500 text-right mt-1">
-              = {formatQuantity(actualShares)} shares
+        {error && (
+            <div className="text-sm text-red-500 border border-red-500/30 bg-red-500/10 px-3 py-2 rounded">
+              {error}
             </div>
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-1">
-          <label className="block text-xs font-medium text-gray-400">Price (per share)</label>
-          <input
-            type="text"
-            inputMode="decimal"
-            value={price}
-            onChange={(e) => setPrice(formatInput(e.target.value))}
-            className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
-          />
-        </div>
-        <div className="space-y-1">
-          <label className="block text-xs font-medium text-gray-400">Date</label>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500 [color-scheme:dark]" />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-1 relative" ref={brokerWrapperRef}>
-          <label className="block text-xs font-medium text-gray-400">Broker (optional)</label>
-          <input
-            type="text"
-            value={broker}
-            onFocus={() => setShowBrokerSuggestions(true)}
-            onChange={(e) => {
-              setBroker(e.target.value);
-              setShowBrokerSuggestions(true);
-            }}
-            className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
-            placeholder="e.g. Robinhood"
-            autoComplete="off"
-          />
-          {showBrokerSuggestions && filteredBrokers.length > 0 && (
-            <ul className="absolute z-10 w-full mt-1 bg-zinc-900 border border-zinc-700 rounded shadow-lg max-h-48 overflow-auto">
-              {filteredBrokers.map((b) => (
-                <li key={b} className="px-3 py-2 text-sm text-gray-300 hover:bg-zinc-800 hover:text-white cursor-pointer" onClick={() => handleSelectBroker(b)}>{b}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div className="space-y-1">
-          <label className="block text-xs font-medium text-gray-400">Fees (optional)</label>
-          <input
-            type="text"
-            inputMode="decimal"
-            value={fees}
-            onChange={(e) => setFees(formatInput(e.target.value))}
-            className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
-          />
-        </div>
-      </div>
-
-      <div className="space-y-1">
-        <label className="block text-xs font-medium text-gray-400">Notes (optional)</label>
-        <input
-          type="text"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          className="w-full border border-zinc-700 rounded px-3 py-2 text-sm bg-transparent text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
-          placeholder="e.g. swing trade"
-        />
-      </div>
-
-      {/* Summary Block */}
-      <div className="bg-zinc-800/50 border border-zinc-700 rounded p-3 text-sm space-y-1">
-        <div className="flex justify-between text-gray-400">
-          <span>Total Value:</span>
-          <span className="text-white font-medium">{formatNumber(totalValue, 2)}</span>
-        </div>
-        {feesNum > 0 && (
-          <div className="flex justify-between text-gray-400 text-xs">
-            <span>+ Fees:</span>
-            <span className="text-white">{formatNumber(feesNum, 2)}</span>
-          </div>
         )}
-        <div className="flex justify-between text-gray-300 font-medium pt-2 border-t border-zinc-700">
-          <span>Est. Total Cost:</span>
-          <span className="text-green-400">{formatNumber(totalCost, 2)}</span>
+        {success && (
+            <div className="text-sm text-green-500 border border-green-500/30 bg-green-500/10 px-3 py-2 rounded">
+              {success}
+            </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-1 relative" ref={wrapperRef}>
+            <label className="block text-xs font-medium text-muted">Ticker</label>
+            <input
+                type="text"
+                value={ticker}
+                onFocus={() => setShowSuggestions(true)}
+                onChange={(e) => {
+                  setTicker(e.target.value.toUpperCase());
+                  setShowSuggestions(true);
+                }}
+                className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
+                placeholder="AAPL"
+                autoComplete="off"
+            />
+            {showSuggestions && filteredTickers.length > 0 && (
+                <ul className="absolute z-10 w-full mt-1 bg-card border border-border rounded shadow-lg max-h-48 overflow-auto">
+                  {filteredTickers.map((t) => (
+                      <li
+                          key={t}
+                          className="px-3 py-2 text-sm text-muted hover:bg-muted/10 hover:text-foreground cursor-pointer font-mono"
+                          onClick={() => handleSelectTicker(t)}
+                      >
+                        {t}
+                      </li>
+                  ))}
+                </ul>
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-muted">Quantity ({label})</label>
+            <input
+                type="text"
+                inputMode="decimal"
+                value={quantity}
+                onChange={(e) => setQuantity(formatInput(e.target.value))}
+                className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
+            />
+            {unit === 'lots' && rawQty > 0 && (
+                <div className="text-[10px] text-muted text-right mt-1">
+                  = {formatQuantity(actualShares)} shares
+                </div>
+            )}
+          </div>
         </div>
-      </div>
-    </form>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-muted">Price (per share)</label>
+            <input
+                type="text"
+                inputMode="decimal"
+                value={price}
+                onChange={(e) => setPrice(formatInput(e.target.value))}
+                className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-muted">Date</label>
+            <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500 [color-scheme:dark] dark:[color-scheme:dark] light:[color-scheme:light]"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-1 relative" ref={brokerWrapperRef}>
+            <label className="block text-xs font-medium text-muted">Broker (optional)</label>
+            <input
+                type="text"
+                value={broker}
+                onFocus={() => setShowBrokerSuggestions(true)}
+                onChange={(e) => {
+                  setBroker(e.target.value);
+                  setShowBrokerSuggestions(true);
+                }}
+                className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
+                placeholder="e.g. Robinhood"
+                autoComplete="off"
+            />
+            {showBrokerSuggestions && filteredBrokers.length > 0 && (
+                <ul className="absolute z-10 w-full mt-1 bg-card border border-border rounded shadow-lg max-h-48 overflow-auto">
+                  {filteredBrokers.map((b) => (
+                      <li
+                          key={b}
+                          className="px-3 py-2 text-sm text-muted hover:bg-muted/10 hover:text-foreground cursor-pointer"
+                          onClick={() => handleSelectBroker(b)}
+                      >
+                        {b}
+                      </li>
+                  ))}
+                </ul>
+            )}
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-muted">Fees (optional)</label>
+            <input
+                type="text"
+                inputMode="decimal"
+                value={fees}
+                onChange={(e) => setFees(formatInput(e.target.value))}
+                className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-xs font-medium text-muted">Notes (optional)</label>
+          <input
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
+              placeholder="e.g. swing trade"
+          />
+        </div>
+
+        {/* Summary Block */}
+        <div className="bg-card border border-border rounded p-3 text-sm space-y-1">
+          <div className="flex justify-between text-muted">
+            <span>Total Value:</span>
+            <span className="text-foreground font-medium">{formatNumber(totalValue, 2)}</span>
+          </div>
+          {feesNum > 0 && (
+              <div className="flex justify-between text-muted text-xs">
+                <span>+ Fees:</span>
+                <span className="text-foreground">{formatNumber(feesNum, 2)}</span>
+              </div>
+          )}
+          <div className="flex justify-between text-muted font-medium pt-2 border-t border-border">
+            <span>Est. Total Cost:</span>
+            <span className="text-green-500">{formatNumber(totalCost, 2)}</span>
+          </div>
+        </div>
+      </form>
   );
 }

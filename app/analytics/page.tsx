@@ -65,7 +65,7 @@ export default async function AnalyticsPage() {
   return (
     <div className="w-full max-w-4xl mx-auto px-4 py-8 space-y-8">
       <header className="flex flex-col gap-2 border-b border-zinc-800 pb-6">
-        <h1 className="text-2xl font-semibold text-white">PnL Analytics</h1>
+        <h1 className="text-2xl font-semibold text-foreground">PnL Analytics</h1>
       </header>
 
       <section className="space-y-4">

@@ -97,11 +97,11 @@ export default function PnLAnalytics({ data }: Props) {
     const index = history.findIndex(h => h.key === targetKey);
     if (index === -1) return null;
     const dirArrow = history[index].dir === 'asc' ? '▲' : '▼';
-    return <span className={`ml-1 text-[10px] ${index === 0 ? 'text-zinc-200' : 'text-zinc-600'}`}>{dirArrow}{index > 0 && <sup className="ml-0.5">{index + 1}</sup>}</span>;
+    return <span className={`ml-1 text-[10px] ${index === 0 ? 'text-foreground' : 'text-muted'}`}>{dirArrow}{index > 0 && <sup className="ml-0.5">{index + 1}</sup>}</span>;
   };
 
   const HeaderCell = ({ label, sortKey, align = 'right', onClick }: { label: string, sortKey: string, align?: 'left'|'right', onClick: () => void }) => (
-      <th className={`py-2 px-3 font-medium cursor-pointer hover:bg-zinc-700 select-none ${align === 'left' ? 'text-left' : 'text-right'}`} onClick={onClick}>
+      <th className={`py-2 px-3 font-medium cursor-pointer hover:bg-muted/10 select-none ${align === 'left' ? 'text-left' : 'text-right'}`} onClick={onClick}>
         <div className={`flex items-center gap-1 ${align === 'left' ? 'justify-start' : 'justify-end'}`}>
           {label}
           {renderSortIndicator(
@@ -192,6 +192,9 @@ export default function PnLAnalytics({ data }: Props) {
     else if (totalPnL < 0) className = 'text-red-500 font-semibold';
 
     return {
+      totalQty,
+      avgBuyPrice: 0,
+      avgSellPrice: 0,
       totalPnL,
       totalPnLText: formatNumber(totalPnL, decimals),
       totalRoiText,
@@ -228,18 +231,18 @@ export default function PnLAnalytics({ data }: Props) {
         <div className="space-y-4">
           {/* Timeframe selector */}
           <div className="flex flex-wrap items-center gap-2 justify-between">
-            <div className="inline-flex rounded-md border border-zinc-700 overflow-hidden text-xs sm:text-sm">
+            <div className="inline-flex rounded-md border border-border overflow-hidden text-xs sm:text-sm">
               {(['daily', 'weekly', 'monthly', 'yearly', 'ytd'] as Timeframe[]).map((tf) => (
-                  <button key={tf} type="button" onClick={() => setTimeframe(tf)} className={`px-3 py-1 transition-colors ${timeframe === tf ? 'bg-zinc-800 text-white font-medium' : 'bg-zinc-900 text-gray-400 hover:bg-zinc-800 hover:text-white'} ${tf !== 'daily' ? 'border-l border-zinc-700' : ''}`}>{labelTimeframe(tf)}</button>
+                  <button key={tf} type="button" onClick={() => setTimeframe(tf)} className={`px-3 py-1 transition-colors ${timeframe === tf ? 'bg-foreground text-background font-medium' : 'bg-card text-muted hover:bg-muted/10 hover:text-foreground'} ${tf !== 'daily' ? 'border-l border-border' : ''}`}>{labelTimeframe(tf)}</button>
               ))}
             </div>
-            <div className="text-xs sm:text-sm text-gray-300">Total PnL: <span className={total > 0 ? 'text-green-500 font-semibold' : total < 0 ? 'text-red-500 font-semibold' : 'font-semibold text-white'}>{formatNumber(total, decimals)}</span></div>
+            <div className="text-xs sm:text-sm text-muted">Total PnL: <span className={total > 0 ? 'text-green-500 font-semibold' : total < 0 ? 'text-red-500 font-semibold' : 'font-semibold text-foreground'}>{formatNumber(total, decimals)}</span></div>
           </div>
 
           {/* Chart */}
-          {buckets.length === 0 ? <p className="text-sm text-gray-500">No realized PnL yet. Close some positions to see analytics here.</p> : (
-              <div className="border border-zinc-800 rounded-md p-3 bg-zinc-900">
-                <div ref={chartRef} className="h-48 flex items-end gap-2 overflow-x-auto pb-4 scrollbar-thin scrollbar-track-zinc-900 scrollbar-thumb-zinc-700">
+          {buckets.length === 0 ? <p className="text-sm text-muted">No realized PnL yet. Close some positions to see analytics here.</p> : (
+              <div className="border border-border rounded-md p-3 bg-card">
+                <div ref={chartRef} className="h-48 flex items-end gap-2 overflow-x-auto pb-4 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-border">
                   {buckets.map((b) => {
                     const abs = Math.abs(b.pnl);
                     const height = maxAbs > 0 ? Math.max((abs / maxAbs) * 140, 4) : 4;
@@ -247,9 +250,9 @@ export default function PnLAnalytics({ data }: Props) {
                     const color = positive ? 'bg-green-600' : 'bg-red-600';
                     return (
                         <button key={b.key} type="button" className="flex flex-col items-center min-w-[48px] cursor-pointer focus:outline-none group" onClick={() => setSelectedBucket(b)}>
-                          <div className="text-[10px] mb-1 text-gray-500 group-hover:text-white transition-colors">{formatNumber(b.pnl, 0)}</div>
+                          <div className="text-[10px] mb-1 text-muted group-hover:text-foreground transition-colors">{formatNumber(b.pnl, 0)}</div>
                           <div className={`w-6 rounded-t ${color} hover:opacity-80 transition-opacity`} style={{ height }} />
-                          <div className="mt-1 text-[10px] text-center text-gray-500 break-words group-hover:text-white group-hover:underline transition-colors">{b.labelShort}</div>
+                          <div className="mt-1 text-[10px] text-center text-muted break-words group-hover:text-foreground group-hover:underline transition-colors">{b.labelShort}</div>
                         </button>
                     );
                   })}
@@ -259,10 +262,10 @@ export default function PnLAnalytics({ data }: Props) {
 
           {/* Table view */}
           {buckets.length > 0 && (
-              <div className="overflow-x-auto text-sm border border-zinc-800 rounded-lg">
+              <div className="overflow-x-auto text-sm border border-border rounded-lg">
                 <table className="min-w-full border-collapse">
                   <thead>
-                  <tr className="border-b border-zinc-700 bg-zinc-900 text-zinc-300">
+                  <tr className="border-b border-border bg-card text-muted">
                     <HeaderCell label="Period" sortKey="labelLong" align="left" onClick={() => handleBucketSort('labelLong')} />
                     <HeaderCell label="Invested" sortKey="invested" onClick={() => handleBucketSort('invested')} />
                     <HeaderCell label="Sell Value" sortKey="sellValue" onClick={() => handleBucketSort('sellValue')} />
@@ -270,17 +273,17 @@ export default function PnLAnalytics({ data }: Props) {
                   </tr>
                   </thead>
                   <tbody>{tableBuckets.map((b) => (
-                      <tr key={b.key} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 cursor-pointer transition-colors" onClick={() => setSelectedBucket(b)}>
-                        <td className="py-2 px-3 text-gray-300">{b.labelLong}</td>
-                        <td className="py-2 px-3 text-right text-gray-300">{formatNumber(b.invested, decimals)}</td>
-                        <td className="py-2 px-3 text-right text-gray-300">{formatNumber(b.sellValue, decimals)}</td>
+                      <tr key={b.key} className="border-b border-border last:border-0 hover:bg-muted/5 cursor-pointer transition-colors" onClick={() => setSelectedBucket(b)}>
+                        <td className="py-2 px-3 text-muted">{b.labelLong}</td>
+                        <td className="py-2 px-3 text-right text-muted">{formatNumber(b.invested, decimals)}</td>
+                        <td className="py-2 px-3 text-right text-muted">{formatNumber(b.sellValue, decimals)}</td>
                         <td className="py-2 px-3 text-right">
                           <div className="flex flex-col items-end">
-                            <span className={b.pnl > 0 ? 'text-green-500 font-medium' : b.pnl < 0 ? 'text-red-500 font-medium' : 'text-gray-400'}>
+                            <span className={b.pnl > 0 ? 'text-green-500 font-medium' : b.pnl < 0 ? 'text-red-500 font-medium' : 'text-muted'}>
                                 {formatNumber(b.pnl, decimals)}
                             </span>
                             {b.invested > 0 && (
-                                <span className={`text-[10px] opacity-80 font-normal ${b.pnl > 0 ? 'text-green-500' : b.pnl < 0 ? 'text-red-500' : 'text-zinc-400'}`}>
+                                <span className={`text-[10px] opacity-80 font-normal ${b.pnl > 0 ? 'text-green-500' : b.pnl < 0 ? 'text-red-500' : 'text-muted'}`}>
                                     ({b.pnl >= 0 ? '+' : ''}{formatNumber((b.pnl / b.invested) * 100, 2)}%)
                                 </span>
                             )}
@@ -296,13 +299,13 @@ export default function PnLAnalytics({ data }: Props) {
         {/* Modal for trades */}
         {selectedBucket && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setSelectedBucket(null)}>
-              <div className="bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl max-w-3xl w-full mx-4 p-6 text-sm flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center justify-between mb-4"><h3 className="text-lg font-semibold text-white">Trades in {selectedBucket.labelLong}</h3><button type="button" onClick={() => setSelectedBucket(null)} className="text-xs px-2 py-1 rounded border border-zinc-700 text-gray-400 hover:text-white hover:bg-zinc-800 transition-colors">Close</button></div>
-                {selectedBucket.trades.length === 0 ? <p className="text-sm text-gray-500">No trades in this period.</p> : (
-                    <div className="overflow-x-auto border border-zinc-700 rounded flex-1">
+              <div className="bg-card border border-border rounded-lg shadow-2xl max-w-3xl w-full mx-4 p-6 text-sm flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-between mb-4"><h3 className="text-lg font-semibold text-foreground">Trades in {selectedBucket.labelLong}</h3><button type="button" onClick={() => setSelectedBucket(null)} className="text-xs px-2 py-1 rounded border border-border text-muted hover:text-foreground hover:bg-border transition-colors">Close</button></div>
+                {selectedBucket.trades.length === 0 ? <p className="text-sm text-muted">No trades in this period.</p> : (
+                    <div className="overflow-x-auto border border-border rounded flex-1">
                       <table className="min-w-full border-collapse text-xs sm:text-sm">
-                        <thead className="sticky top-0 bg-zinc-800 z-10 shadow-sm">
-                        <tr className="border-b border-zinc-700 text-gray-300">
+                        <thead className="sticky top-0 bg-card z-10 shadow-sm">
+                        <tr className="border-b border-border text-muted">
                           <HeaderCell label="Ticker" sortKey="ticker" align="left" onClick={() => handleTradeSort('ticker')} />
                           <HeaderCell label="Buy Date" sortKey="buyDatetime" align="left" onClick={() => handleTradeSort('buyDatetime')} />
                           <HeaderCell label="Broker" sortKey="broker" align="left" onClick={() => handleTradeSort('broker')} />
@@ -316,29 +319,29 @@ export default function PnLAnalytics({ data }: Props) {
                         </thead>
                         <tbody>
                         {sortedTrades.map((t, idx) => (
-                            <tr key={idx} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-800/50 transition-colors" onClick={() => handleEdit(t.sellTradeId)}>
-                              <td className="py-2 px-3 font-mono text-gray-300">{t.ticker}</td>
-                              <td className="py-2 px-3 text-gray-400">{new Date(t.buyDatetime).toLocaleDateString('en-UK')}</td>
-                              <td className="py-2 px-3 text-gray-400 italic">{t.broker || '—'}</td>
-                              <td className="py-2 px-3 text-gray-400">{new Date(t.sellDatetime).toLocaleDateString('en-UK')}</td>
+                            <tr key={idx} className="border-b border-border last:border-0 hover:bg-muted/5 transition-colors" onClick={() => handleEdit(t.sellTradeId)}>
+                              <td className="py-2 px-3 font-mono text-muted">{t.ticker}</td>
+                              <td className="py-2 px-3 text-muted">{new Date(t.buyDatetime).toLocaleDateString('en-UK')}</td>
+                              <td className="py-2 px-3 text-muted italic">{t.broker || '—'}</td>
+                              <td className="py-2 px-3 text-muted">{new Date(t.sellDatetime).toLocaleDateString('en-UK')}</td>
                               {/* UPDATED CELL using toDisplay() */}
-                              <td className="py-2 px-3 text-right text-gray-300">{formatQuantity(toDisplay(t.quantity))}</td>
-                              <td className="py-2 px-3 text-right text-gray-300">{formatNumber(t.buyPrice, decimals)}</td>
-                              <td className="py-2 px-3 text-right text-gray-300">{formatNumber(t.sellPrice, decimals)}</td>
+                              <td className="py-2 px-3 text-right text-muted">{formatQuantity(toDisplay(t.quantity))}</td>
+                              <td className="py-2 px-3 text-right text-muted">{formatNumber(t.buyPrice, decimals)}</td>
+                              <td className="py-2 px-3 text-right text-muted">{formatNumber(t.sellPrice, decimals)}</td>
                               <td className="py-2 px-3 text-right">
                                 <div className={`flex flex-col items-end`}>
-                                  <span className={t.pnl > 0 ? 'text-green-500 font-medium' : t.pnl < 0 ? 'text-red-500 font-medium' : 'text-gray-400'}>{formatNumber(t.pnl, decimals)}</span>
+                                  <span className={t.pnl > 0 ? 'text-green-500 font-medium' : t.pnl < 0 ? 'text-red-500 font-medium' : 'text-muted'}>{formatNumber(t.pnl, decimals)}</span>
                                 </div>
                               </td>
                             </tr>
                         ))}
                         {/* Summary Row */}
                         {modalTotals && (
-                            <tr className="bg-zinc-800/80 border-t-2 border-zinc-600 font-bold text-zinc-200">
+                            <tr className="bg-card/80 border-t-2 border-border font-bold text-foreground">
                               <td className="py-2 px-3 text-left" colSpan={4}>Total</td>
-                              <td className="py-2 px-3 text-right text-zinc-500">—</td>
-                              <td className="py-2 px-3 text-right text-zinc-500">—</td>
-                              <td className="py-2 px-3 text-right text-zinc-500">—</td>
+                              <td className="py-2 px-3 text-right">{formatQuantity(toDisplay(modalTotals.totalQty))}</td>
+                              <td className="py-2 px-3 text-right text-muted">—</td>
+                              <td className="py-2 px-3 text-right text-muted">—</td>
                               <td className="py-2 px-3 text-right">
                                 <div className={`flex flex-col items-end ${modalTotals.className}`}>
                                   <span>{modalTotals.totalPnLText}</span>

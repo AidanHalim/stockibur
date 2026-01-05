@@ -8,9 +8,11 @@ export async function POST(req: Request) {
     if (!userId) return new NextResponse('Unauthorized', { status: 401 });
 
     const body = await req.json();
-    const { unit, showDecimals } = body; // Accept both
+    const { unit, showDecimals, theme } = body;
 
     const data: any = {};
+
+    // Unit Logic
     if (unit !== undefined) {
       if (unit !== 'lots' && unit !== 'shares') {
         return NextResponse.json({ ok: false, error: 'Invalid unit' }, { status: 400 });
@@ -18,8 +20,17 @@ export async function POST(req: Request) {
       data.preferredUnit = unit;
     }
 
+    // Decimals Logic
     if (showDecimals !== undefined) {
       data.showDecimals = Boolean(showDecimals);
+    }
+
+    // Theme Logic (NEW)
+    if (theme !== undefined) {
+      if (theme !== 'light' && theme !== 'dark') {
+        return NextResponse.json({ ok: false, error: 'Invalid theme' }, { status: 400 });
+      }
+      data.theme = theme;
     }
 
     if (Object.keys(data).length > 0) {
