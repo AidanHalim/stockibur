@@ -53,14 +53,14 @@ export default function DashboardClient({ inventorySummaries, realizedRows }: Pr
                             // Keep semantic colors (green/red) for actions
                             className="px-8 py-3 text-lg rounded-lg bg-green-600 text-white hover:bg-green-700 font-semibold shadow-lg transition-transform active:scale-95"
                         >
-                            + Buy
+                            Buy
                         </button>
                         <button
                             type="button"
                             onClick={() => openSellModal()}
                             className="px-8 py-3 text-lg rounded-lg bg-red-600 text-white hover:bg-red-700 font-semibold shadow-lg transition-transform active:scale-95"
                         >
-                            + Sell
+                            Sell
                         </button>
                     </div>
                 </div>

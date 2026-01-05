@@ -324,7 +324,7 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
         <button
             type="submit"
             disabled={submitting}
-            className="w-full mb-2 px-4 py-2 text-sm rounded bg-green-600 text-white font-medium hover:bg-green-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+            className="w-full mb-2 px-4 py-2 text-sm rounded bg-red-600 text-white font-medium hover:bg-green-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
         >
           {submitting ? 'Saving...' : 'Add Sell'}
         </button>
