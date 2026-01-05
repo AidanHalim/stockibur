@@ -4,12 +4,11 @@ import HeaderNav from '@/components/HeaderNav';
 import { UnitProvider } from '@/components/UnitContext';
 import { getCurrentUserId } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { Analytics } from "@vercel/analytics/next"
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
 export const metadata: Metadata = {
-    title: 'Stock Calibur',
-    description: 'No Tick Tocks, Calibrate Your Stocks',
+    title: 'Lot Tracker',
+    description: 'Per-lot stock tracking and PnL',
 };
 
 export const viewport: Viewport = {
@@ -28,16 +27,19 @@ export default async function RootLayout({
     const userId = await getCurrentUserId();
     let preferredUnit = 'lots';
     let showDecimals = false;
+    let theme = 'dark'; // Default to dark
 
     if (userId) {
         try {
             const user = await prisma.user.findUnique({
                 where: { id: userId },
-                select: { preferredUnit: true, showDecimals: true }
+                // Ensure we select 'theme' from the DB
+                select: { preferredUnit: true, showDecimals: true, theme: true }
             });
             if (user) {
                 preferredUnit = user.preferredUnit ?? 'lots';
                 showDecimals = user.showDecimals ?? false;
+                theme = user.theme ?? 'dark';
             }
         } catch (e) {
             console.error("Failed to fetch user preferences:", e);
@@ -45,14 +47,18 @@ export default async function RootLayout({
     }
 
     return (
-        <html lang="en">
-        <body className="bg-black text-zinc-200 antialiased min-h-screen flex flex-col">
-        <UnitProvider initialUnit={preferredUnit} initialShowDecimals={showDecimals}>
+        <html lang="en" className={theme}>
+        <body className="bg-background text-foreground antialiased min-h-screen flex flex-col transition-colors duration-200">
+        <UnitProvider
+            initialUnit={preferredUnit}
+            initialShowDecimals={showDecimals}
+            initialTheme={theme} // <--- This was the missing prop causing the error
+        >
             <header className="border-b border-border bg-header backdrop-blur-sm sticky top-0 z-30 transition-colors duration-200">
-                <HeaderNav/>
+                <HeaderNav />
             </header>
             <main className="flex-1">{children}</main>
-            <Analytics />
+
             <SpeedInsights />
         </UnitProvider>
         </body>
