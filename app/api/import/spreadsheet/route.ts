@@ -20,9 +20,12 @@ export async function POST(req: Request) {
         }
 
         // Load workbook
-        const buffer = await file.arrayBuffer();
+        const arrayBuffer = await file.arrayBuffer();
+        const buffer = Buffer.from(arrayBuffer);
         const workbook = new ExcelJS.Workbook();
-        await workbook.xlsx.load(Buffer.from(buffer));
+
+        // FIX: Cast buffer to any to avoid TypeScript mismatch between node buffer types
+        await workbook.xlsx.load(buffer as any);
 
         const worksheet = workbook.getWorksheet(1); // Get first sheet
         if (!worksheet) {

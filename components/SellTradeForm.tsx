@@ -131,12 +131,14 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
       const currentPrimary = prev[0];
       if (currentPrimary && currentPrimary.key === key) {
         if (currentPrimary.dir === 'asc') {
-          return [{ ...currentPrimary, dir: 'desc' }, ...prev.slice(1)];
+          // FIX: Explicit cast to SortDir to satisfy TypeScript
+          return [{ ...currentPrimary, dir: 'desc' as SortDir }, ...prev.slice(1)];
         } else {
           return prev.filter(h => h.key !== key);
         }
       } else {
-        return [{ key, dir: 'asc' }, ...prev.filter(h => h.key !== key)].slice(0, 2);
+        // FIX: Explicit cast to SortDir
+        return [{ key, dir: 'asc' as SortDir }, ...prev.filter(h => h.key !== key)].slice(0, 2);
       }
     });
   };
@@ -210,8 +212,9 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
   useEffect(() => {
     async function loadLots() {
       setOpenLots(null); setMaxSellQty(null); setAllocations({}); setAllocationError(null); setAllocationPrices({});
-      // Reset sort history when loading new ticker if desired, or keep user preference? Keeping is usually better UX, but maybe reset is cleaner.
-      // setLotSortHistory([{ key: 'buyDatetime', dir: 'asc' }]);
+      // Removed reset to keep user preference if they re-open for same ticker, or just clear.
+      // Clearing is safer to avoid confusion on new ticker load.
+      setLotSortHistory([{ key: 'buyDatetime', dir: 'asc' }]);
 
       if (!selectedTicker) return;
       setLoadingLots(true);
@@ -246,7 +249,7 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
 
     for (const lot of openLots) {
       const rawVal = allocations[lot.buyTradeId];
-      if (!rawVal) continue;
+      if (!rawVal) continue; // Skip unallocated rows
 
       const rawNum = getRawValue(rawVal);
       if (Number.isNaN(rawNum) || rawNum < 0) {
@@ -264,6 +267,7 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
         return;
       }
 
+      // Validate Price for this lot if allocated
       if (allocShares > 0) {
         const lotPriceVal = price ? price : allocationPrices[lot.buyTradeId];
         const lotPriceNum = getRawValue(lotPriceVal);
