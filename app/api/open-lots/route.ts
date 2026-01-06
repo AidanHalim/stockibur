@@ -13,18 +13,26 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const ticker = searchParams.get('ticker');
+    const portfolioId = searchParams.get('portfolioId');
 
     if (!ticker) {
       return NextResponse.json({ ok: false, error: 'Ticker is required' }, { status: 400 });
     }
 
-    // 1. Fetch all BUY trades for this ticker
+    const where: any = {
+      userId,
+      side: 'BUY',
+      ticker: ticker.toUpperCase(),
+    };
+
+    // Filter by portfolio if provided
+    if (portfolioId && portfolioId !== 'all' && portfolioId !== 'null') {
+      where.portfolioId = portfolioId;
+    }
+
+    // 1. Fetch all BUY trades for this ticker (and portfolio)
     const buys = await prisma.trade.findMany({
-      where: {
-        userId,
-        side: 'BUY',
-        ticker: ticker.toUpperCase(),
-      },
+      where,
       orderBy: {
         datetime: 'asc', // FIFO-ish display
       },
@@ -35,32 +43,32 @@ export async function GET(req: Request) {
 
     // 2. Filter for open lots
     const lots = buys
-      .map((buy) => {
-        const matchedQty = buy.buyMatches.reduce((sum, m) => sum + m.quantity, 0);
-        // Use epsilon for float comparison safety
-        const remainingQuantity = buy.quantity - matchedQty;
+        .map((buy) => {
+          const matchedQty = buy.buyMatches.reduce((sum, m) => sum + m.quantity, 0);
+          // Use epsilon for float comparison safety
+          const remainingQuantity = buy.quantity - matchedQty;
 
-        if (remainingQuantity <= 0.000001) return null;
+          if (remainingQuantity <= 0.000001) return null;
 
-        return {
-          buyTradeId: buy.id,
-          ticker: buy.ticker,
-          buyPrice: buy.price,
-          buyDatetime: buy.datetime,
-          originalQuantity: buy.quantity,
-          matchedQuantity: matchedQty,
-          remainingQuantity: remainingQuantity,
-          broker: buy.broker, // INCLUDE BROKER HERE
-        };
-      })
-      .filter(Boolean); // Remove nulls (closed lots)
+          return {
+            buyTradeId: buy.id,
+            ticker: buy.ticker,
+            buyPrice: buy.price,
+            buyDatetime: buy.datetime,
+            originalQuantity: buy.quantity,
+            matchedQuantity: matchedQty,
+            remainingQuantity: remainingQuantity,
+            broker: buy.broker,
+          };
+        })
+        .filter(Boolean); // Remove nulls (closed lots)
 
     return NextResponse.json({ ok: true, ticker: ticker.toUpperCase(), lots });
   } catch (error: any) {
     console.error('GET /api/open-lots error:', error);
     return NextResponse.json(
-      { ok: false, error: error.message || 'Unknown error' },
-      { status: 500 },
+        { ok: false, error: error.message || 'Unknown error' },
+        { status: 500 },
     );
   }
 }

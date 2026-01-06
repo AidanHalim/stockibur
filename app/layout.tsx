@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google'; // 1. Import the font
 import HeaderNav from '@/components/HeaderNav';
 import { UnitProvider } from '@/components/UnitContext';
+import { PortfolioProvider } from '@/components/PortfolioContext'; // Import
 import { getCurrentUserId } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -58,10 +59,13 @@ export default async function RootLayout({
             initialShowDecimals={showDecimals}
             initialTheme={theme}
         >
-            <header className="border-b border-border bg-header backdrop-blur-sm sticky top-0 z-30 transition-colors duration-200">
-                <HeaderNav />
-            </header>
-            <main className="flex-1">{children}</main>
+            {/* Wrap everything in PortfolioProvider inside UnitProvider */}
+            <PortfolioProvider>
+                <header className="border-b border-border bg-header backdrop-blur-sm sticky top-0 z-30 transition-colors duration-200">
+                    <HeaderNav />
+                </header>
+                <main className="flex-1">{children}</main>
+            </PortfolioProvider>
 
             <SpeedInsights />
         </UnitProvider>

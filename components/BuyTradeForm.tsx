@@ -4,10 +4,12 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatNumber, formatQuantity } from '@/lib/format';
 import { useUnit } from '@/components/UnitContext';
+import { usePortfolio } from '@/components/PortfolioContext';
 
 export default function BuyTradeForm() {
   const router = useRouter();
   const { unit, toRaw, label } = useUnit();
+  const { activePortfolioId } = usePortfolio();
 
   const [ticker, setTicker] = useState('');
   const [quantity, setQuantity] = useState('');
@@ -54,7 +56,10 @@ export default function BuyTradeForm() {
   useEffect(() => {
     async function loadHistory() {
       try {
-        const res = await fetch('/api/trades');
+        const portfolioQuery = activePortfolioId
+          ? `?portfolioId=${encodeURIComponent(activePortfolioId)}`
+          : '';
+        const res = await fetch(`/api/trades${portfolioQuery}`);
         if (res.ok) {
           const trades = await res.json();
           if (Array.isArray(trades)) {
@@ -71,7 +76,7 @@ export default function BuyTradeForm() {
       }
     }
     loadHistory();
-  }, []);
+  }, [activePortfolioId]);
 
   useEffect(() => {
     if (!ticker) {
@@ -157,19 +162,25 @@ export default function BuyTradeForm() {
     try {
       setSubmitting(true);
 
+      const payload: Record<string, any> = {
+        ticker: upperTicker,
+        side: 'BUY',
+        quantity: actualShares,
+        price: priceNum,
+        date: date,
+        fees: feesNum,
+        notes: notes || undefined,
+        broker: broker || undefined,
+      };
+
+      if (activePortfolioId) {
+        payload.portfolioId = activePortfolioId;
+      }
+
       const res = await fetch('/api/trades', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ticker: upperTicker,
-          side: 'BUY',
-          quantity: actualShares,
-          price: priceNum,
-          date: date,
-          fees: feesNum,
-          notes: notes || undefined,
-          broker: broker || undefined,
-        }),
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
