@@ -12,7 +12,7 @@ export default async function HistoryPage() {
     redirect('/login');
   }
 
-  const portfolioCookie = cookies().get('lot_tracker_active_portfolio')?.value;
+  const portfolioCookie = (await cookies()).get('lot_tracker_active_portfolio')?.value;
   const activePortfolioId = portfolioCookie && portfolioCookie !== 'all'
     ? decodeURIComponent(portfolioCookie)
     : null;
