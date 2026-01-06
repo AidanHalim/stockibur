@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatNumber } from '@/lib/format';
 import { useUnit } from '@/components/UnitContext';
+import { usePortfolio } from '@/components/PortfolioContext';
 
 type OpenTicker = {
   ticker: string;
@@ -33,6 +34,7 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
   const router = useRouter();
 
   const { unit, toRaw, toDisplay, label, decimals } = useUnit();
+  const { activePortfolioId } = usePortfolio();
 
   const [tickers, setTickers] = useState<OpenTicker[]>([]);
   const [selectedTicker, setSelectedTicker] = useState(initialTicker);
@@ -119,14 +121,17 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
     async function load() {
       setLoadingTickers(true); setError(null);
       try {
-        const res = await fetch('/api/positions/open-tickers');
+        const portfolioQuery = activePortfolioId
+          ? `?portfolioId=${encodeURIComponent(activePortfolioId)}`
+          : '';
+        const res = await fetch(`/api/open-tickers${portfolioQuery}`);
         const data: OpenTickersResponse = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error || 'Failed to load tickers');
         setTickers(data.tickers ?? []);
       } catch (err: any) { setError(err.message); } finally { setLoadingTickers(false); }
     }
     load();
-  }, []);
+  }, [activePortfolioId]);
 
   useEffect(() => {
     async function loadLots() {
@@ -134,7 +139,10 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
       if (!selectedTicker) return;
       setLoadingLots(true);
       try {
-        const res = await fetch(`/api/open-lots?ticker=${encodeURIComponent(selectedTicker)}`);
+        const portfolioQuery = activePortfolioId
+          ? `&portfolioId=${encodeURIComponent(activePortfolioId)}`
+          : '';
+        const res = await fetch(`/api/open-lots?ticker=${encodeURIComponent(selectedTicker)}${portfolioQuery}`);
         const data: OpenLotsResponse = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error);
         const lots = data.lots ?? [];
@@ -144,7 +152,7 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
       } catch (err: any) { setError(err.message); } finally { setLoadingLots(false); }
     }
     loadLots();
-  }, [selectedTicker]);
+  }, [selectedTicker, activePortfolioId]);
 
   useEffect(() => { validateAllocations(); }, [allocations, openLots, unit, price, allocationPrices]);
 
@@ -261,18 +269,24 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
           groupFees = (group.totalQty / totalSellShares) * totalFees;
         }
 
+        const payload: Record<string, any> = {
+          ticker: selectedTicker,
+          side: 'SELL',
+          quantity: group.totalQty,
+          price: groupPrice,
+          date: date,
+          fees: groupFees,
+          notes: notes || undefined,
+        };
+
+        if (activePortfolioId) {
+          payload.portfolioId = activePortfolioId;
+        }
+
         const tradeRes = await fetch('/api/trades', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ticker: selectedTicker,
-            side: 'SELL',
-            quantity: group.totalQty,
-            price: groupPrice,
-            date: date,
-            fees: groupFees,
-            notes: notes || undefined,
-          }),
+          body: JSON.stringify(payload),
         });
         const tradeData = await tradeRes.json();
         if (!tradeRes.ok || !tradeData.ok) {

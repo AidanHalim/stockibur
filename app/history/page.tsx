@@ -2,6 +2,7 @@ import { prisma } from '@/lib/db';
 import { getCurrentUserId } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import HistoryTable from '@/components/HistoryTable';
+import { cookies } from 'next/headers';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,8 +12,16 @@ export default async function HistoryPage() {
     redirect('/login');
   }
 
+  const portfolioCookie = cookies().get('lot_tracker_active_portfolio')?.value;
+  const activePortfolioId = portfolioCookie && portfolioCookie !== 'all'
+    ? decodeURIComponent(portfolioCookie)
+    : null;
+
   const trades = await prisma.trade.findMany({
-    where: { userId },
+    where: {
+      userId,
+      ...(activePortfolioId ? { portfolioId: activePortfolioId } : {}),
+    },
     orderBy: { datetime: 'desc' },
   });
 
