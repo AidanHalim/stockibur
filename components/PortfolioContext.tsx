@@ -17,6 +17,21 @@ type PortfolioContextType = {
 };
 
 const PortfolioContext = createContext<PortfolioContextType | undefined>(undefined);
+const PORTFOLIO_COOKIE = 'lot_tracker_active_portfolio';
+
+const getPortfolioCookie = () => {
+    if (typeof document === 'undefined') return undefined;
+    const cookie = document.cookie
+        .split('; ')
+        .find((row) => row.startsWith(`${PORTFOLIO_COOKIE}=`));
+    if (!cookie) return undefined;
+    return decodeURIComponent(cookie.split('=').slice(1).join('='));
+};
+
+const setPortfolioCookie = (value: string) => {
+    if (typeof document === 'undefined') return;
+    document.cookie = `${PORTFOLIO_COOKIE}=${encodeURIComponent(value)}; path=/; max-age=31536000`;
+};
 
 export function PortfolioProvider({ children }: { children: ReactNode }) {
     const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
@@ -34,15 +49,28 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
                 // Restore selection from localStorage
                 const stored = localStorage.getItem('lot_tracker_active_portfolio');
 
+                let nextPortfolioId: string | null = null;
                 if (stored === 'all') {
-                    setActivePortfolioIdState(null);
+                    nextPortfolioId = null;
                 } else if (stored && data.find((p: any) => p.id === stored)) {
-                    setActivePortfolioIdState(stored);
+                    nextPortfolioId = stored;
                 } else if (data.length > 0) {
                     // If no preference or invalid, default to the first one (Main)
                     // or allow 'all' as default? Let's default to first specific one to be safe, or 'all'.
                     // Let's default to 'all' if nothing is set.
-                    setActivePortfolioIdState(null);
+                    nextPortfolioId = null;
+                }
+
+                setActivePortfolioIdState(nextPortfolioId);
+
+                const normalized = nextPortfolioId ?? 'all';
+                const cookieValue = getPortfolioCookie();
+
+                if (cookieValue !== normalized) {
+                    setPortfolioCookie(normalized);
+                    if (nextPortfolioId || cookieValue) {
+                        window.location.reload();
+                    }
                 }
             }
         } catch (e) {
@@ -59,6 +87,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     const setActivePortfolioId = (id: string | null) => {
         setActivePortfolioIdState(id);
         localStorage.setItem('lot_tracker_active_portfolio', id || 'all');
+        setPortfolioCookie(id || 'all');
         // Reload page to ensure all server components fetching data (without client-side filtering) update
         // Ideally we use router.refresh() but a full reload ensures clean state for now
         window.location.reload();
