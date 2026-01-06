@@ -5,6 +5,7 @@ import { RealizedRow } from '@/components/RealizedTable';
 import { formatNumber } from '@/lib/format'; // Helper used in calculations if needed, but logic is moved
 import { getCurrentUserId } from '@/lib/auth';
 import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,9 +15,18 @@ export default async function DashboardPage() {
     redirect('/login');
   }
 
+  const portfolioCookie = (await cookies()).get('lot_tracker_active_portfolio')?.value;
+  const activePortfolioId = portfolioCookie && portfolioCookie !== 'all'
+      ? decodeURIComponent(portfolioCookie)
+      : null;
+
   // Fetch base data
   const buysWithMatchesRaw = await prisma.trade.findMany({
-    where: { userId, side: 'BUY' },
+    where: {
+      userId,
+      side: 'BUY',
+      ...(activePortfolioId ? { portfolioId: activePortfolioId } : {}),
+    },
     orderBy: { datetime: 'asc' },
     include: {
       buyMatches: true,
@@ -27,6 +37,7 @@ export default async function DashboardPage() {
     where: {
       buyTrade: {
         userId,
+        ...(activePortfolioId ? { portfolioId: activePortfolioId } : {}),
       },
     },
     include: {
