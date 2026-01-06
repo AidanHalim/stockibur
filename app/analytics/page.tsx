@@ -3,6 +3,7 @@ import PnLAnalytics from '@/components/PnLAnalytics';
 import { formatNumber } from '@/lib/format';
 import { getCurrentUserId } from '@/lib/auth';
 import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
 
 type RealizedTradeForClient = {
   sellTradeId: string;
@@ -24,9 +25,17 @@ export default async function AnalyticsPage() {
     redirect('/login');
   }
 
+  const portfolioCookie = (await cookies()).get('lot_tracker_active_portfolio')?.value;
+  const activePortfolioId = portfolioCookie && portfolioCookie !== 'all'
+    ? decodeURIComponent(portfolioCookie)
+    : null;
+
   const lotMatchesRaw = await prisma.lotMatch.findMany({
     where: {
-      buyTrade: { userId },
+      buyTrade: {
+        userId,
+        ...(activePortfolioId ? { portfolioId: activePortfolioId } : {}),
+      },
     },
     include: {
       buyTrade: true,
