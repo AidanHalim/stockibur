@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatNumber } from '@/lib/format';
 import { useUnit } from '@/components/UnitContext';
@@ -23,6 +23,11 @@ type Lot = {
 
 type OpenTickersResponse = { ok: boolean; tickers?: OpenTicker[]; error?: string; };
 type OpenLotsResponse = { ok: boolean; ticker?: string; lots?: Lot[]; error?: string; };
+
+// Sorting types
+type SortDir = 'asc' | 'desc';
+type LotSortKey = 'buyDatetime' | 'broker' | 'buyPrice' | 'remainingQuantity';
+type SortState<T> = { key: T; dir: SortDir }[];
 
 // NEW: Accept initialTicker prop
 type Props = {
@@ -53,6 +58,11 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
   const [allocationError, setAllocationError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Sorting state
+  const [lotSortHistory, setLotSortHistory] = useState<SortState<LotSortKey>>([
+    { key: 'buyDatetime', dir: 'asc' } // Default sort by date asc (FIFO-ish view)
+  ]);
 
   const formatInput = (val: string) => {
     const clean = val.replace(/[^0-9.]/g, '');
@@ -115,6 +125,75 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
     totalRoi = (totalProjectedPnL / totalCostBasis) * 100;
   }
 
+  // --- Sorting Logic ---
+  const handleSort = (key: LotSortKey) => {
+    setLotSortHistory(prev => {
+      const currentPrimary = prev[0];
+      if (currentPrimary && currentPrimary.key === key) {
+        if (currentPrimary.dir === 'asc') {
+          return [{ ...currentPrimary, dir: 'desc' }, ...prev.slice(1)];
+        } else {
+          return prev.filter(h => h.key !== key);
+        }
+      } else {
+        return [{ key, dir: 'asc' }, ...prev.filter(h => h.key !== key)].slice(0, 2);
+      }
+    });
+  };
+
+  const sortedLots = useMemo(() => {
+    if (!openLots) return [];
+    const lots = [...openLots];
+
+    return lots.sort((a, b) => {
+      for (const { key, dir } of lotSortHistory) {
+        let valA: any = a[key];
+        let valB: any = b[key];
+        let cmp = 0;
+
+        if (key === 'broker') {
+          valA = valA || '';
+          valB = valB || '';
+          cmp = valA.localeCompare(valB);
+        } else if (key === 'buyDatetime') {
+          cmp = new Date(valA).getTime() - new Date(valB).getTime();
+        } else {
+          // Numbers
+          cmp = Number(valA) - Number(valB);
+        }
+
+        if (cmp !== 0) return dir === 'asc' ? cmp : -cmp;
+      }
+      return 0;
+    });
+  }, [openLots, lotSortHistory]);
+
+  const renderSortIndicator = (targetKey: LotSortKey) => {
+    const index = lotSortHistory.findIndex(h => h.key === targetKey);
+    const isActive = index !== -1;
+    const direction = isActive ? lotSortHistory[index].dir : 'asc';
+
+    return (
+        <span className={`ml-1 inline-block w-4 text-center text-[10px] ${isActive ? (index === 0 ? 'text-foreground' : 'text-muted') : 'invisible'}`}>
+        {direction === 'asc' ? '▲' : '▼'}
+          {index > 0 && <sup className="ml-0.5">{index + 1}</sup>}
+      </span>
+    );
+  };
+
+  const HeaderCell = ({ label, sortKey, align = 'right', onClick }: { label: string, sortKey: LotSortKey, align?: 'left'|'right', onClick: () => void }) => (
+      <th
+          className={`py-2 px-3 font-medium cursor-pointer hover:bg-muted/10 select-none ${align === 'left' ? 'text-left' : 'text-right'}`}
+          onClick={onClick}
+      >
+        <div className={`flex items-center gap-1 ${align === 'left' ? 'justify-start' : 'justify-end'}`}>
+          {label}
+          {renderSortIndicator(sortKey)}
+        </div>
+      </th>
+  );
+  // --- End Sorting Logic ---
+
   useEffect(() => {
     async function load() {
       setLoadingTickers(true); setError(null);
@@ -131,6 +210,9 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
   useEffect(() => {
     async function loadLots() {
       setOpenLots(null); setMaxSellQty(null); setAllocations({}); setAllocationError(null); setAllocationPrices({});
+      // Reset sort history when loading new ticker if desired, or keep user preference? Keeping is usually better UX, but maybe reset is cleaner.
+      // setLotSortHistory([{ key: 'buyDatetime', dir: 'asc' }]);
+
       if (!selectedTicker) return;
       setLoadingLots(true);
       try {
@@ -324,7 +406,7 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
         <button
             type="submit"
             disabled={submitting}
-            className="w-full mb-2 px-4 py-2 text-sm rounded bg-red-600 text-white font-medium hover:bg-green-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+            className="w-full mb-2 px-4 py-2 text-sm rounded bg-red-600 text-white font-medium hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
         >
           {submitting ? 'Saving...' : 'Add Sell'}
         </button>
@@ -335,7 +417,7 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1">
             <label className="block text-xs font-medium text-muted">Ticker</label>
-            <select value={selectedTicker} onChange={(e) => { setSelectedTicker(e.target.value); }} className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500" disabled={loadingTickers}>
+            <select value={selectedTicker} onChange={(e) => { setSelectedTicker(e.target.value); }} className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500" disabled={loadingTickers}>
               <option value="">{loadingTickers ? 'Loading...' : 'Select ticker'}</option>
               {tickers.map((t) => <option key={t.ticker} value={t.ticker}>{t.ticker}</option>)}
             </select>
@@ -368,13 +450,13 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
                 inputMode="decimal"
                 value={price}
                 onChange={(e) => setPrice(formatInput(e.target.value))}
-                className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
+                className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500"
                 placeholder="Leave empty to set per-lot"
             />
           </div>
           <div className="space-y-1">
             <label className="block text-xs font-medium text-muted">Date</label>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500 [color-scheme:dark] dark:[color-scheme:dark] light:[color-scheme:light]" />
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500 [color-scheme:dark] dark:[color-scheme:dark] light:[color-scheme:light]" />
           </div>
         </div>
 
@@ -386,10 +468,10 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
                 inputMode="decimal"
                 value={fees}
                 onChange={(e) => setFees(formatInput(e.target.value))}
-                className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500"
+                className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500"
             />
           </div>
-          <div className="space-y-1"><label className="block text-xs font-medium text-muted">Notes (optional)</label><input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500" placeholder="e.g. partial exit" /></div>
+          <div className="space-y-1"><label className="block text-xs font-medium text-muted">Notes (optional)</label><input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full border border-border rounded px-3 py-2 text-sm bg-input text-foreground placeholder-muted focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500" placeholder="e.g. partial exit" /></div>
         </div>
 
         <div className="mt-4 border-t border-border pt-4">
@@ -399,23 +481,21 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
           {allocationError && <p className="text-xs text-red-500 mb-2">{allocationError}</p>}
 
           {loadingLots ? <p className="text-xs text-muted">Loading lots…</p> : !openLots || !openLots.length ? <p className="text-xs text-muted">{selectedTicker ? 'No open lots.' : 'Select a ticker.'}</p> : (
-              // CHANGE: Removed max-h and overflow-y to allow table to expand fully
               <div className="overflow-x-auto text-xs border border-border rounded">
                 <table className="min-w-full border-collapse">
-                  {/* CHANGE: Removed sticky top-0 */}
                   <thead className="bg-muted/50 text-muted">
                   <tr className="border-b border-border">
-                    <th className="text-left py-2 px-3 font-medium">Buy Date</th>
-                    <th className="text-left py-2 px-3 font-medium">Broker</th>
-                    <th className="text-right py-2 px-3 font-medium">Buy Price</th>
-                    <th className="text-right py-2 px-3 font-medium">Remaining ({label})</th>
+                    <HeaderCell label="Buy Date" sortKey="buyDatetime" align="left" onClick={() => handleSort('buyDatetime')} />
+                    <HeaderCell label="Broker" sortKey="broker" align="left" onClick={() => handleSort('broker')} />
+                    <HeaderCell label="Buy Price" sortKey="buyPrice" onClick={() => handleSort('buyPrice')} />
+                    <HeaderCell label={`Remaining (${label})`} sortKey="remainingQuantity" onClick={() => handleSort('remainingQuantity')} />
                     <th className="text-right py-2 px-3 font-medium">Sell from this lot</th>
                     <th className="text-right py-2 px-3 font-medium">Sell Price</th>
                     <th className="text-right py-2 px-3 font-medium">Est. PnL (ROI)</th>
                   </tr>
                   </thead>
                   <tbody>
-                  {openLots.map((lot) => {
+                  {sortedLots.map((lot) => {
                     const rawAlloc = getRawValue(allocations[lot.buyTradeId]);
                     const allocShares = toRaw(rawAlloc);
 
