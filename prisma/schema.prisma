@@ -16,6 +16,19 @@ model User {
   theme         String  @default("dark")
   trades       Trade[]
   tickerPrices TickerPrice[]
+  portfolios    Portfolio[]
+}
+
+model Portfolio {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  trades    Trade[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, name]) // Unique name per user
 }
 
 model Trade {
@@ -33,6 +46,9 @@ model Trade {
 
   buyMatches  LotMatch[] @relation("BuyMatches")
   sellMatches LotMatch[] @relation("SellMatches")
+
+  portfolioId String?
+  portfolio   Portfolio? @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
 }
 
 model LotMatch {
