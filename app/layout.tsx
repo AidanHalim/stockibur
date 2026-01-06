@@ -1,10 +1,14 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
+import { Inter } from 'next/font/google'; // 1. Import the font
 import HeaderNav from '@/components/HeaderNav';
 import { UnitProvider } from '@/components/UnitContext';
 import { getCurrentUserId } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { SpeedInsights } from "@vercel/speed-insights/next";
+
+// 2. Configure the font
+const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
     title: 'Lot Tracker',
@@ -27,13 +31,12 @@ export default async function RootLayout({
     const userId = await getCurrentUserId();
     let preferredUnit = 'lots';
     let showDecimals = false;
-    let theme = 'dark'; // Default to dark
+    let theme = 'dark';
 
     if (userId) {
         try {
             const user = await prisma.user.findUnique({
                 where: { id: userId },
-                // Ensure we select 'theme' from the DB
                 select: { preferredUnit: true, showDecimals: true, theme: true }
             });
             if (user) {
@@ -48,11 +51,12 @@ export default async function RootLayout({
 
     return (
         <html lang="en" className={theme}>
-        <body className="bg-background text-foreground antialiased min-h-screen flex flex-col transition-colors duration-200">
+        {/* 3. Add inter.className AND 'tabular-nums' to force aligned numbers everywhere */}
+        <body className={`${inter.className} tabular-nums bg-background text-foreground antialiased min-h-screen flex flex-col transition-colors duration-200`}>
         <UnitProvider
             initialUnit={preferredUnit}
             initialShowDecimals={showDecimals}
-            initialTheme={theme} // <--- This was the missing prop causing the error
+            initialTheme={theme}
         >
             <header className="border-b border-border bg-header backdrop-blur-sm sticky top-0 z-30 transition-colors duration-200">
                 <HeaderNav />
