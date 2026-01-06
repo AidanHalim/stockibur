@@ -30,6 +30,9 @@ export default function SettingsClient({ initialUsername }: Props) {
 
   const [loggingOut, setLoggingOut] = useState(false);
 
+  const [legacyImportLoading, setLegacyImportLoading] = useState(false);
+  const legacyFileInputRef = useRef<HTMLInputElement>(null);
+
   // Global Context with Theme
   const { unit, setUnit, showDecimals, setShowDecimals, theme, setTheme } = useUnit();
 
@@ -125,6 +128,42 @@ export default function SettingsClient({ initialUsername }: Props) {
       }
     };
     reader.readAsText(file);
+  };
+
+  const handleLegacyImportClick = () => {
+    legacyFileInputRef.current?.click();
+  };
+
+  const handleLegacyFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!confirm(`Importing ${file.name}. \n\nEnsure columns are: Ticker, Date, Broker, Price, Lots.\n\nProceed?`)) {
+      if (legacyFileInputRef.current) legacyFileInputRef.current.value = '';
+      return;
+    }
+
+    setLegacyImportLoading(true);
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const res = await fetch('/api/import/spreadsheet', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data.error);
+
+      alert(`Successfully imported ${data.count} trades!`);
+      window.location.reload();
+    } catch (err: any) {
+      alert(`Import Failed: ${err.message}`);
+    } finally {
+      setLegacyImportLoading(false);
+      if (legacyFileInputRef.current) legacyFileInputRef.current.value = '';
+    }
   };
 
   return (
@@ -262,6 +301,34 @@ export default function SettingsClient({ initialUsername }: Props) {
             {importError && <div className="mt-3 text-xs text-red-500 border border-red-900/30 bg-red-900/10 rounded px-3 py-2">Error: {importError}</div>}
             {importSuccess && <div className="mt-3 text-xs text-green-500 border border-green-900/30 bg-green-900/10 rounded px-3 py-2">{importSuccess}</div>}
           </div>
+        </div>
+
+        {/* NEW: Legacy Import Section */}
+        <hr className="border-border" />
+
+        <div className="space-y-4">
+          <h2 className="text-lg font-medium text-foreground">Import Historical Data</h2>
+          <p className="text-muted text-xs">
+            Import past BUY trades from an Excel file. <br/>
+            <strong>Required Columns (in order):</strong> Ticker, Date, Broker, Buy Price, Lots.
+          </p>
+
+          <input
+              type="file"
+              ref={legacyFileInputRef}
+              onChange={handleLegacyFileChange}
+              accept=".xlsx"
+              className="hidden"
+          />
+
+          <button
+              onClick={handleLegacyImportClick}
+              disabled={legacyImportLoading}
+              className="flex items-center gap-2 px-4 py-1.5 rounded-md border border-border text-foreground hover:bg-muted/10 transition-colors disabled:opacity-50"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m-4-4v12" /></svg>
+            {legacyImportLoading ? 'Importing...' : 'Upload Excel (.xlsx)'}
+          </button>
         </div>
 
         <hr className="border-border" />
