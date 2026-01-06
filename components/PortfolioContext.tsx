@@ -41,7 +41,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     // Fetch portfolios on mount
     const refreshPortfolios = async () => {
         try {
-            const res = await fetch('/api/portfolios');
+            const res = await fetch('/api/portfolios', { cache: 'no-store' });
             if (res.ok) {
                 const data = await res.json();
                 setPortfolios(data);
