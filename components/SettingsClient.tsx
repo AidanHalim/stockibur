@@ -33,6 +33,13 @@ export default function SettingsClient({ initialUsername }: Props) {
   const [legacyImportLoading, setLegacyImportLoading] = useState(false);
   const legacyFileInputRef = useRef<HTMLInputElement>(null);
 
+  const [clearTradesLoading, setClearTradesLoading] = useState(false);
+  const [clearTradesError, setClearTradesError] = useState<string | null>(null);
+  const [clearTradesSuccess, setClearTradesSuccess] = useState<string | null>(null);
+
+  const [deleteAccountLoading, setDeleteAccountLoading] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState<string | null>(null);
+
   // Global Context with Theme
   const { unit, setUnit, showDecimals, setShowDecimals, theme, setTheme } = useUnit();
 
@@ -163,6 +170,55 @@ export default function SettingsClient({ initialUsername }: Props) {
     } finally {
       setLegacyImportLoading(false);
       if (legacyFileInputRef.current) legacyFileInputRef.current.value = '';
+    }
+  };
+
+  const handleClearTrades = async () => {
+    if (!confirm('This will permanently delete all of your trades. This action cannot be undone. Continue?')) {
+      return;
+    }
+
+    setClearTradesLoading(true);
+    setClearTradesError(null);
+    setClearTradesSuccess(null);
+
+    try {
+      const res = await fetch('/api/settings/clear-trades', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error ?? 'Failed to clear trades.');
+      }
+
+      setClearTradesSuccess('All trades have been cleared. Refreshing...');
+      setTimeout(() => window.location.reload(), 1200);
+    } catch (err: any) {
+      setClearTradesError(err.message ?? 'Failed to clear trades.');
+    } finally {
+      setClearTradesLoading(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!confirm('Delete your account and all data? This cannot be undone.')) {
+      return;
+    }
+
+    setDeleteAccountLoading(true);
+    setDeleteAccountError(null);
+
+    try {
+      const res = await fetch('/api/settings/delete-account', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error ?? 'Failed to delete account.');
+      }
+
+      router.push('/login');
+    } catch (err: any) {
+      setDeleteAccountError(err.message ?? 'Failed to delete account.');
+      setDeleteAccountLoading(false);
     }
   };
 
@@ -329,6 +385,62 @@ export default function SettingsClient({ initialUsername }: Props) {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m-4-4v12" /></svg>
             {legacyImportLoading ? 'Importing...' : 'Upload Excel (.xlsx)'}
           </button>
+        </div>
+
+        <hr className="border-border" />
+
+        <div className="space-y-4">
+          <h2 className="text-lg font-medium text-foreground">Danger zone</h2>
+          <p className="text-muted text-xs">
+            These actions are permanent. Make sure you have a backup if you need it later.
+          </p>
+
+          <div className="space-y-3">
+            <div className="flex flex-col gap-2 rounded-lg border border-red-500/30 bg-red-500/5 p-4">
+              <div>
+                <h3 className="text-foreground font-medium">Clear all trades</h3>
+                <p className="text-muted text-xs">Deletes your entire trade history but keeps your account.</p>
+              </div>
+              <button
+                  type="button"
+                  onClick={handleClearTrades}
+                  disabled={clearTradesLoading}
+                  className="w-full sm:w-auto px-4 py-2 rounded-md border border-red-500/50 text-red-500 hover:bg-red-500/10 hover:text-red-400 transition-colors disabled:opacity-60"
+              >
+                {clearTradesLoading ? 'Clearing trades...' : 'Clear all trades'}
+              </button>
+              {clearTradesError && (
+                  <div className="text-xs text-red-500 border border-red-900/30 bg-red-900/10 rounded px-2 py-1">
+                    {clearTradesError}
+                  </div>
+              )}
+              {clearTradesSuccess && (
+                  <div className="text-xs text-green-500 border border-green-900/30 bg-green-900/10 rounded px-2 py-1">
+                    {clearTradesSuccess}
+                  </div>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-2 rounded-lg border border-red-500/30 bg-red-500/5 p-4">
+              <div>
+                <h3 className="text-foreground font-medium">Delete account</h3>
+                <p className="text-muted text-xs">Permanently removes your account and all saved data.</p>
+              </div>
+              <button
+                  type="button"
+                  onClick={handleDeleteAccount}
+                  disabled={deleteAccountLoading}
+                  className="w-full sm:w-auto px-4 py-2 rounded-md border border-red-500/50 text-red-500 hover:bg-red-500/10 hover:text-red-400 transition-colors disabled:opacity-60"
+              >
+                {deleteAccountLoading ? 'Deleting account...' : 'Delete account'}
+              </button>
+              {deleteAccountError && (
+                  <div className="text-xs text-red-500 border border-red-900/30 bg-red-900/10 rounded px-2 py-1">
+                    {deleteAccountError}
+                  </div>
+              )}
+            </div>
+          </div>
         </div>
 
         <hr className="border-border" />
