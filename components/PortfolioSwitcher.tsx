@@ -129,7 +129,7 @@ export default function PortfolioSwitcher() {
             <button
                 onClick={() => setIsOpen(!isOpen)}
                 className={`p-2 rounded-md transition-colors ${
-                    isOpen ? 'bg-zinc-200 dark:bg-zinc-800 text-foreground' : 'text-muted hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    isOpen ? 'bg-muted/20 text-foreground' : 'text-muted hover:text-foreground hover:bg-muted/10'
                 }`}
                 title="Switch Portfolio"
             >
