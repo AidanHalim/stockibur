@@ -87,11 +87,25 @@ export function UnitProvider({
     const setTheme = async (newTheme: Theme) => {
         setThemeState(newTheme);
         try {
-            await fetch('/api/settings/preferences', {
+            const response = await fetch('/api/settings/preferences', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ theme: newTheme }),
             });
+            let payload: { ok?: boolean; error?: string } | undefined;
+            try {
+                payload = await response.json();
+            } catch {
+                payload = undefined;
+            }
+            if (!response.ok || payload?.ok === false) {
+                const errorMessage = payload?.error
+                    ?? (response.status === 401
+                        ? 'Unauthorized to save theme preference.'
+                        : 'Failed to save theme preference.');
+                console.error(errorMessage);
+                return;
+            }
             router.refresh();
         } catch (err) {
             console.error('Failed to save theme', err);
