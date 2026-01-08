@@ -242,10 +242,11 @@ export default function PnLAnalytics({ data }: Props) {
           {/* Chart */}
           {buckets.length === 0 ? <p className="text-sm text-muted">No realized PnL yet. Close some positions to see analytics here.</p> : (
               <div className="border border-border rounded-md p-3 bg-card">
-                <div ref={chartRef} className="h-48 flex items-end gap-2 overflow-x-auto pb-4 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-border">
+                <div ref={chartRef} className="h-48 flex items-end gap-2 overflow-x-auto overflow-y-visible pb-4 pt-3 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-border">
                   {buckets.map((b) => {
                     const abs = Math.abs(b.pnl);
-                    const height = maxAbs > 0 ? Math.max((abs / maxAbs) * 140, 4) : 4;
+                    const maxBarHeight = 110;
+                    const height = maxAbs > 0 ? Math.max((abs / maxAbs) * maxBarHeight, 4) : 4;
                     const positive = b.pnl >= 0;
                     const color = positive ? 'bg-green-600' : 'bg-red-600';
                     return (
