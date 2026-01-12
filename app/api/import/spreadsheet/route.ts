@@ -14,9 +14,36 @@ export async function POST(req: Request) {
 
         const formData = await req.formData();
         const file = formData.get('file') as File;
+        const portfolioId = formData.get('portfolioId');
 
         if (!file) {
             return NextResponse.json({ ok: false, error: 'No file uploaded' }, { status: 400 });
+        }
+
+        let targetPortfolioId: string | null = null;
+
+        if (typeof portfolioId === 'string' && portfolioId && portfolioId !== 'all' && portfolioId !== 'null') {
+            const portfolio = await prisma.portfolio.findFirst({
+                where: { id: portfolioId, userId },
+                select: { id: true },
+            });
+            if (!portfolio) {
+                return NextResponse.json({ ok: false, error: 'Portfolio not found' }, { status: 404 });
+            }
+            targetPortfolioId = portfolio.id;
+        } else {
+            const defaultPortfolio = await prisma.portfolio.findFirst({
+                where: { userId },
+                orderBy: { createdAt: 'asc' },
+            });
+            if (defaultPortfolio) {
+                targetPortfolioId = defaultPortfolio.id;
+            } else {
+                const newPortfolio = await prisma.portfolio.create({
+                    data: { userId, name: 'Main Portfolio' },
+                });
+                targetPortfolioId = newPortfolio.id;
+            }
         }
 
         // Load workbook
@@ -88,6 +115,7 @@ export async function POST(req: Request) {
                 broker: broker,
                 notes: 'Imported from Excel',
                 fees: 0, // Default to 0 if not provided
+                portfolioId: targetPortfolioId,
             });
         });
 
