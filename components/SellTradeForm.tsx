@@ -63,7 +63,7 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
 
   // Sorting state
   const [lotSortHistory, setLotSortHistory] = useState<SortState<LotSortKey>>([
-    { key: 'buyDatetime', dir: 'asc' } // Default sort by date asc (FIFO-ish view)
+    { key: 'buyPrice', dir: 'desc' }
   ]);
 
   const formatInput = (val: string) => {
@@ -219,7 +219,7 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
       setOpenLots(null); setMaxSellQty(null); setAllocations({}); setAllocationError(null); setAllocationPrices({});
       // Removed reset to keep user preference if they re-open for same ticker, or just clear.
       // Clearing is safer to avoid confusion on new ticker load.
-      setLotSortHistory([{ key: 'buyDatetime', dir: 'asc' }]);
+      setLotSortHistory([{ key: 'buyPrice', dir: 'desc' }]);
 
       if (!selectedTicker) return;
       setLoadingLots(true);
