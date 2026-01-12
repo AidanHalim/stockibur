@@ -3,6 +3,7 @@
 import { useState, useRef } from 'react';
 import { useUnit } from '@/components/UnitContext';
 import { useRouter } from 'next/navigation';
+import { usePortfolio } from '@/components/PortfolioContext';
 
 type Props = {
   initialUsername: string;
@@ -32,6 +33,8 @@ export default function SettingsClient({ initialUsername }: Props) {
 
   const [legacyImportLoading, setLegacyImportLoading] = useState(false);
   const legacyFileInputRef = useRef<HTMLInputElement>(null);
+  const [legacyImportOpen, setLegacyImportOpen] = useState(false);
+  const [legacyPortfolioId, setLegacyPortfolioId] = useState<string>('');
 
   const [clearTradesLoading, setClearTradesLoading] = useState(false);
   const [clearTradesError, setClearTradesError] = useState<string | null>(null);
@@ -42,6 +45,7 @@ export default function SettingsClient({ initialUsername }: Props) {
 
   // Global Context with Theme
   const { unit, setUnit, showDecimals, setShowDecimals, theme, setTheme } = useUnit();
+  const { portfolios, activePortfolioId } = usePortfolio();
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -138,12 +142,29 @@ export default function SettingsClient({ initialUsername }: Props) {
   };
 
   const handleLegacyImportClick = () => {
+    const defaultPortfolioId = activePortfolioId ?? portfolios[0]?.id ?? '';
+    setLegacyPortfolioId(defaultPortfolioId);
+    setLegacyImportOpen(true);
+  };
+
+  const handleLegacyPortfolioConfirm = () => {
+    if (!legacyPortfolioId) {
+      alert('Please select a portfolio to import into.');
+      return;
+    }
+    setLegacyImportOpen(false);
     legacyFileInputRef.current?.click();
   };
 
   const handleLegacyFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    if (!legacyPortfolioId) {
+      alert('Please select a portfolio to import into.');
+      if (legacyFileInputRef.current) legacyFileInputRef.current.value = '';
+      return;
+    }
 
     if (!confirm(`Importing ${file.name}. \n\nEnsure columns are: Ticker, Date, Broker, Price, Lots.\n\nProceed?`)) {
       if (legacyFileInputRef.current) legacyFileInputRef.current.value = '';
@@ -153,6 +174,7 @@ export default function SettingsClient({ initialUsername }: Props) {
     setLegacyImportLoading(true);
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('portfolioId', legacyPortfolioId);
 
     try {
       const res = await fetch('/api/import/spreadsheet', {
@@ -169,7 +191,7 @@ export default function SettingsClient({ initialUsername }: Props) {
       alert(`Import Failed: ${err.message}`);
     } finally {
       setLegacyImportLoading(false);
-      if (legacyFileInputRef.current) legacyFileInputRef.current.value = '';
+        if (legacyFileInputRef.current) legacyFileInputRef.current.value = '';
     }
   };
 
@@ -385,6 +407,52 @@ export default function SettingsClient({ initialUsername }: Props) {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m-4-4v12" /></svg>
             {legacyImportLoading ? 'Importing...' : 'Upload Excel (.xlsx)'}
           </button>
+          {legacyPortfolioId && (
+            <p className="text-xs text-muted">
+              Importing into: {portfolios.find((portfolio) => portfolio.id === legacyPortfolioId)?.name ?? 'Selected portfolio'}
+            </p>
+          )}
+          {legacyImportOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
+              <div className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-lg">
+                <h3 className="text-base font-medium text-foreground">Choose a portfolio</h3>
+                <p className="mt-1 text-xs text-muted">Select the portfolio where imported trades should be added.</p>
+                <div className="mt-4 space-y-2">
+                  <label className="block text-xs text-muted">Portfolio</label>
+                  <select
+                    value={legacyPortfolioId}
+                    onChange={(event) => setLegacyPortfolioId(event.target.value)}
+                    className="w-full rounded border border-border bg-input px-2 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-zinc-500"
+                  >
+                    {!portfolios.length && (
+                      <option value="" disabled>No portfolios available</option>
+                    )}
+                    {portfolios.map((portfolio) => (
+                      <option key={portfolio.id} value={portfolio.id}>
+                        {portfolio.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="mt-5 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLegacyImportOpen(false)}
+                    className="px-3 py-1.5 text-sm text-muted hover:text-foreground"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleLegacyPortfolioConfirm}
+                    className="rounded-md bg-foreground px-3 py-1.5 text-sm font-medium text-background hover:opacity-90"
+                  >
+                    Continue
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         <hr className="border-border" />
