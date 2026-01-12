@@ -61,7 +61,7 @@ export default function InventoryTable({ summaries, onSellClick }: Props) {
   const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
 
   const [sortHistory, setSortHistory] = useState<SortState<SortKey>>([{ key: 'ticker', dir: 'asc' }]);
-  const [lotSortHistory, setLotSortHistory] = useState<SortState<LotSortKey>>([{ key: 'buyPrice', dir: 'asc' }]);
+  const [lotSortHistory, setLotSortHistory] = useState<SortState<LotSortKey>>([{ key: 'buyPrice', dir: 'desc' }]);
 
   const formatInput = (val: string) => {
     const clean = val.replace(/[^0-9.]/g, '');
