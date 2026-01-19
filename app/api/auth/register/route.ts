@@ -7,24 +7,24 @@ const SESSION_COOKIE = 'session';
 
 export async function POST(req: Request) {
   try {
-    const { email, password } = await req.json();
+    const { username, password } = await req.json();
 
-    if (!email || !password) {
+    if (!username || !password) {
       return NextResponse.json(
-        { ok: false, error: 'Email and password are required' },
+        { ok: false, error: 'Username and password are required' },
         { status: 400 },
       );
     }
 
-    const emailNorm = String(email).trim().toLowerCase();
+    const usernameNorm = String(username).trim().toLowerCase();
 
     const existing = await prisma.user.findUnique({
-      where: { email: emailNorm },
+      where: { username: usernameNorm },
     });
 
     if (existing) {
       return NextResponse.json(
-        { ok: false, error: 'Email is already registered' },
+        { ok: false, error: 'Username is already registered' },
         { status: 400 },
       );
     }
@@ -33,14 +33,14 @@ export async function POST(req: Request) {
 
     const user = await prisma.user.create({
       data: {
-        email: emailNorm,
+        username: usernameNorm,
         passwordHash,
       },
     });
 
     const token = signSessionToken(user.id);
 
-    const res = NextResponse.json({ ok: true, user: { email: user.email } });
+    const res = NextResponse.json({ ok: true, user: { username: user.username } });
     res.cookies.set(SESSION_COOKIE, token, {
       httpOnly: true,
       sameSite: 'lax',

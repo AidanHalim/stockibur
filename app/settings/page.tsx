@@ -13,7 +13,7 @@ export default async function SettingsPage() {
 
     const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { email: true },
+        select: { username: true },
     });
 
     return (
@@ -21,7 +21,7 @@ export default async function SettingsPage() {
             <h1 className="text-2xl font-semibold">Settings</h1>
 
             <section className="border border-border rounded-lg bg-card p-4 shadow-sm space-y-4">
-                <SettingsClient initialUsername={user?.email ?? ''} />
+                <SettingsClient initialUsername={user?.username ?? ''} />
             </section>
         </div>
     );

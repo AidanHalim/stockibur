@@ -30,9 +30,9 @@ export async function POST(req: Request) {
       );
     }
 
-    // We still store it in the "email" column but treat it as username
+    // We store it in the "username" column.
     const existing = await prisma.user.findUnique({
-      where: { email: usernameNorm.toLowerCase() },
+      where: { username: usernameNorm.toLowerCase() },
     });
 
     if (existing && existing.id !== userId) {
@@ -45,13 +45,13 @@ export async function POST(req: Request) {
     const updated = await prisma.user.update({
       where: { id: userId },
       data: {
-        email: usernameNorm.toLowerCase(), // stored in email column
+        username: usernameNorm.toLowerCase(), // stored in username column
       },
     });
 
     return NextResponse.json({
       ok: true,
-      username: updated.email,
+      username: updated.username,
     });
   } catch (err: any) {
     console.error('POST /api/auth/change-username error:', err);

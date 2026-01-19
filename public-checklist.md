@@ -1,25 +1,25 @@
 # Lot Tracker – Public Readiness Checklist
 
 ## 1. Auth & User Model
-- [ ] `User` model has **unique email** field (required at registration).
+- [ ] `User` model has **unique username** field (required at registration).
 - [ ] Passwords are hashed with a modern algo (bcrypt/argon2) in a single helper (e.g. `lib/auth.ts`).
 - [ ] All DB queries use the **current userId from session** (no remaining uses of `DEFAULT_USER_ID`).
 - [ ] Login, register, and logout API handlers are covered by basic happy-path tests.
 
-## 2. Account Recovery (Email)
+## 2. Account Recovery (Username)
 - [ ] Implement `POST /api/auth/forgot-password`:
-  - Accepts email, generates time-limited reset token, stores it in DB.
+  - Accepts username, generates time-limited reset token, stores it in DB.
 - [ ] Implement `POST /api/auth/reset-password`:
   - Accepts token + new password, validates token, updates password, invalidates token.
-- [ ] Email sending wired to a provider (Resend / Postmark / etc.) with at least:
-  - [ ] Password reset email template.
+- [ ] Username sending wired to a provider (Resend / Postmark / etc.) with at least:
+  - [ ] Password reset username template.
 - [ ] “Forgot password?” link present on login page and wired to these endpoints.
 
 ## 3. Security & Validation
 - [ ] All write APIs (`/api/trades`, `/api/lot-matches`, `/api/positions/*`, auth routes) validate input types and ranges server-side.
 - [ ] Lot matching endpoints verify **ownership** of trades and prevent cross-user access.
 - [ ] Sessions use HTTP-only cookies with secure / sameSite settings appropriate for production.
-- [ ] Basic rate limiting on login endpoint (per IP + per username/email).
+- [ ] Basic rate limiting on login endpoint (per IP + per username/username).
 
 ## 4. DB & Performance
 - [ ] Indexes exist for common queries:
