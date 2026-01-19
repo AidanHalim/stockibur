@@ -7,14 +7,19 @@ import { usePortfolio } from '@/components/PortfolioContext';
 
 type Props = {
   initialUsername: string;
+  initialEmailAddress: string;
 };
 
-export default function SettingsClient({ initialUsername }: Props) {
+export default function SettingsClient({ initialUsername, initialEmailAddress }: Props) {
   const router = useRouter();
   const [username, setUsername] = useState(initialUsername);
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [usernameSuccess, setUsernameSuccess] = useState<string | null>(null);
   const [usernameLoading, setUsernameLoading] = useState(false);
+  const [emailAddress, setEmailAddress] = useState(initialEmailAddress);
+  const [emailAddressError, setEmailAddressError] = useState<string | null>(null);
+  const [emailAddressSuccess, setEmailAddressSuccess] = useState<string | null>(null);
+  const [emailAddressLoading, setEmailAddressLoading] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -83,6 +88,30 @@ export default function SettingsClient({ initialUsername }: Props) {
       if (!res.ok || !data.ok) { setPasswordError(data.error ?? 'Failed to change password'); setPasswordLoading(false); return; }
       setPasswordSuccess('Updated.'); setCurrentPassword(''); setNewPassword(''); setConfirmPassword(''); setPasswordLoading(false);
     } catch (err: any) { setPasswordError(err.message); setPasswordLoading(false); }
+  }
+
+  async function handleEmailAddressSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setEmailAddressError(null); setEmailAddressSuccess(null); setEmailAddressLoading(true);
+    try {
+      const res = await fetch('/api/settings/change-email-address', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ emailAddress }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setEmailAddressError(data.error ?? 'Failed to update email address');
+        setEmailAddressLoading(false);
+        return;
+      }
+      setEmailAddressSuccess('Email address updated.');
+      setEmailAddress(data.emailAddress ?? '');
+      setEmailAddressLoading(false);
+    } catch (err: any) {
+      setEmailAddressError(err.message);
+      setEmailAddressLoading(false);
+    }
   }
 
   const handleExportCsv = () => { setCsvLoading(true); window.location.href = '/api/export/csv'; setTimeout(() => setCsvLoading(false), 2000); };
@@ -333,6 +362,34 @@ export default function SettingsClient({ initialUsername }: Props) {
               <input type="text" className="w-full border border-border rounded px-2 py-1.5 text-sm bg-input text-foreground focus:outline-none focus:ring-1 focus:ring-zinc-500" value={username} onChange={(e) => setUsername(e.target.value)} required />
             </div>
             <button type="submit" disabled={usernameLoading} className="mt-1 px-4 py-1.5 rounded-md bg-foreground text-background text-sm font-medium hover:opacity-90 disabled:opacity-60 transition-colors">{usernameLoading ? 'Saving…' : 'Update username'}</button>
+          </form>
+        </div>
+
+        <hr className="border-border" />
+
+        <div className="space-y-3">
+          <h2 className="text-lg font-medium text-foreground">Email address</h2>
+          <p className="text-xs text-muted">Optional: add a separate email for notifications and recovery.</p>
+          {emailAddressError && <div className="text-xs text-red-500 border border-red-900/30 bg-red-900/10 rounded px-2 py-1">{emailAddressError}</div>}
+          {emailAddressSuccess && <div className="text-xs text-green-500 border border-green-900/30 bg-green-900/10 rounded px-2 py-1">{emailAddressSuccess}</div>}
+          <form onSubmit={handleEmailAddressSubmit} className="space-y-3">
+            <div className="space-y-1">
+              <label className="block text-muted">Email address</label>
+              <input
+                type="email"
+                className="w-full border border-border rounded px-2 py-1.5 text-sm bg-input text-foreground focus:outline-none focus:ring-1 focus:ring-zinc-500"
+                value={emailAddress}
+                onChange={(e) => setEmailAddress(e.target.value)}
+                placeholder="you@example.com"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={emailAddressLoading}
+              className="mt-1 px-4 py-1.5 rounded-md bg-foreground text-background text-sm font-medium hover:opacity-90 disabled:opacity-60 transition-colors"
+            >
+              {emailAddressLoading ? 'Saving…' : 'Update email address'}
+            </button>
           </form>
         </div>
 

@@ -77,6 +77,15 @@ export default function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               required
             />
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => router.push('/forgot-password')}
+                className="text-xs text-gray-400 hover:text-gray-200"
+              >
+                Forgot password?
+              </button>
+            </div>
           </div>
 
           <button
