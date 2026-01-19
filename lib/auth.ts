@@ -1,4 +1,5 @@
 // lib/auth.ts
+import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { cookies } from 'next/headers';
 
@@ -29,6 +30,18 @@ export function verifySessionToken(token: string): JwtPayload | null {
   } catch {
     return null;
   }
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  const saltRounds = 12;
+  return bcrypt.hash(password, saltRounds);
+}
+
+export async function verifyPassword(
+  password: string,
+  hash: string,
+): Promise<boolean> {
+  return bcrypt.compare(password, hash);
 }
 
 // For server components: get current userId from cookies()

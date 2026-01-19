@@ -1,8 +1,7 @@
 // app/api/auth/register/route.ts
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import bcrypt from 'bcryptjs';
-import { signSessionToken } from '@/lib/auth';
+import { hashPassword, signSessionToken } from '@/lib/auth';
 
 const SESSION_COOKIE = 'session';
 
@@ -30,7 +29,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const passwordHash = await bcrypt.hash(String(password), 10);
+    const passwordHash = await hashPassword(String(password));
 
     const user = await prisma.user.create({
       data: {

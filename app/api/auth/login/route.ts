@@ -1,8 +1,7 @@
 // app/api/auth/login/route.ts
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import bcrypt from 'bcryptjs';
-import { signSessionToken } from '@/lib/auth';
+import { signSessionToken, verifyPassword } from '@/lib/auth';
 
 const SESSION_COOKIE = 'session';
 
@@ -30,7 +29,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const ok = await bcrypt.compare(String(password), user.passwordHash);
+    const ok = await verifyPassword(String(password), user.passwordHash);
     if (!ok) {
       return NextResponse.json(
         { ok: false, error: 'Invalid email or password' },
