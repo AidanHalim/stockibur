@@ -10,7 +10,7 @@ generator client {
 model User {
   id           String  @id @default(cuid())
   email        String  @unique
-  emailAddress String?
+  emailAddress String? @unique
   passwordHash String
   preferredUnit String  @default("lots")
   showDecimals  Boolean @default(false)
