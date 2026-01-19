@@ -27,16 +27,16 @@ export async function POST(req: Request) {
     const updated = await prisma.user.update({
       where: { id: userId },
       data: {
-        email_address: nextEmail,
+        emailAddress: nextEmail,
       },
       select: {
-        email_address: true,
+        emailAddress: true,
       },
     });
 
     return NextResponse.json({
       ok: true,
-      emailAddress: updated.email_address ?? '',
+      emailAddress: updated.emailAddress ?? '',
     });
   } catch (err: any) {
     console.error('POST /api/settings/change-email-address error:', err);
