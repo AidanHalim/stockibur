@@ -15,13 +15,15 @@ export async function POST(req: Request) {
     }
 
     const emailNorm = email.trim().toLowerCase();
-    const user = await prisma.user.findUnique({
-      where: { email: emailNorm },
+
+    // Look up by emailAddress instead of email
+    const user = await prisma.user.findFirst({
+      where: { emailAddress: emailNorm },
     });
 
-    if (user) {
+    if (user && user.emailAddress) {
       const token = crypto.randomBytes(32).toString('hex');
-      const expiresAt = new Date(Date.now() + 1000 * 60 * 60);
+      const expiresAt = new Date(Date.now() + 1000 * 60 * 60); // 1 hour
 
       await prisma.passwordResetToken.create({
         data: {
@@ -31,9 +33,10 @@ export async function POST(req: Request) {
         },
       });
 
-      await sendPasswordResetEmail(user.email, token);
+      await sendPasswordResetEmail(user.emailAddress, token);
     }
 
+    // Always return ok to avoid leaking whether the email exists
     return NextResponse.json({ ok: true });
   } catch (err: any) {
     console.error('POST /api/auth/forgot-password error:', err);

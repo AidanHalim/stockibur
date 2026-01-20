@@ -88,6 +88,14 @@ export default function LoginPage() {
           </button>
         </form>
 
+        <button
+          type="button"
+          onClick={() => router.push('/forgot-password')}
+          className="w-full text-xs py-1.5 rounded-md border border-zinc-700 text-gray-300 hover:bg-zinc-800"
+        >
+          Forgot your password?
+        </button>
+
         <div className="pt-2 border-t border-zinc-800 mt-2">
           <p className="text-[11px] text-gray-500 text-center mb-2">
             Don&apos;t have an account yet?
