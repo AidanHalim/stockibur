@@ -1,7 +1,7 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google'; // 1. Import the font
-import HeaderNav from '@/components/HeaderNav';
+import ConditionalHeader from '@/components/ConditionalHeader';
 import { UnitProvider } from '@/components/UnitContext';
 import { PortfolioProvider } from '@/components/PortfolioContext'; // Import
 import { getCurrentUserId } from '@/lib/auth';
@@ -61,9 +61,7 @@ export default async function RootLayout({
         >
             {/* Wrap everything in PortfolioProvider inside UnitProvider */}
             <PortfolioProvider>
-                <header className="border-b border-border bg-header backdrop-blur-sm sticky top-0 z-30 transition-colors duration-200">
-                    <HeaderNav />
-                </header>
+                <ConditionalHeader />
                 <main className="flex-1">{children}</main>
             </PortfolioProvider>
 
