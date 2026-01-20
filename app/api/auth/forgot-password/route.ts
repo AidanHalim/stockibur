@@ -9,8 +9,8 @@ export async function POST(req: Request) {
 
     if (!email || typeof email !== 'string') {
       return NextResponse.json(
-          { ok: false, error: 'Email is required' },
-          { status: 400 },
+        { ok: false, error: 'Email is required' },
+        { status: 400 },
       );
     }
 
@@ -41,8 +41,8 @@ export async function POST(req: Request) {
   } catch (err: any) {
     console.error('POST /api/auth/forgot-password error:', err);
     return NextResponse.json(
-        { ok: false, error: err.message ?? 'Unknown error' },
-        { status: 500 },
+      { ok: false, error: err.message ?? 'Unknown error' },
+      { status: 500 },
     );
   }
 }
