@@ -172,6 +172,18 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
     });
   }, [openLots, lotSortHistory]);
 
+  const lotSummary = useMemo(() => {
+    if (!openLots || openLots.length === 0) {
+      return { totalRemaining: 0, avgBuyPrice: 0 };
+    }
+
+    const totalRemaining = openLots.reduce((sum, lot) => sum + lot.remainingQuantity, 0);
+    const totalCostBasis = openLots.reduce((sum, lot) => sum + (lot.buyPrice * lot.remainingQuantity), 0);
+    const avgBuyPrice = totalRemaining > 0 ? totalCostBasis / totalRemaining : 0;
+
+    return { totalRemaining, avgBuyPrice };
+  }, [openLots]);
+
   const renderSortIndicator = (targetKey: LotSortKey) => {
     const index = lotSortHistory.findIndex(h => h.key === targetKey);
     const isActive = index !== -1;
@@ -576,6 +588,14 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
                         </tr>
                     );
                   })}
+                  <tr className="bg-card/80 border-t-2 border-border font-semibold text-foreground">
+                    <td className="py-2 px-3 text-left" colSpan={2}>Total remaining</td>
+                    <td className="py-2 px-3 text-right">{formatNumber(lotSummary.avgBuyPrice, decimals)}</td>
+                    <td className="py-2 px-3 text-right">{formatNumber(toDisplay(lotSummary.totalRemaining), 0)}</td>
+                    <td className="py-2 px-3 text-right text-muted">—</td>
+                    <td className="py-2 px-3 text-right text-muted">—</td>
+                    <td className="py-2 px-3 text-right text-muted">—</td>
+                  </tr>
                   </tbody>
                 </table>
               </div>
