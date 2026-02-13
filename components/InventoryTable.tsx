@@ -463,13 +463,15 @@ export default function InventoryTable({ summaries, onSellClick }: Props) {
                     {/* Summary Row for Lot Details */}
                     {(() => {
                       const vals = computeRowValues(selected);
+                      const totalOriginal = selected.lots.reduce((sum, lot) => sum + lot.originalQuantity, 0);
+                      const displayOriginalQty = unit === 'lots' ? totalOriginal / 100 : totalOriginal;
                       const displayQty = unit === 'lots' ? selected.totalRemaining / 100 : selected.totalRemaining;
 
                       return (
                           <tr className="bg-card/80 border-t-2 border-border font-bold text-foreground">
                             <td className="py-2 px-3 text-left" colSpan={2}>Total</td>
                             <td className="py-2 px-3 text-right">{formatNumber(selected.avgBuyPrice, decimals)}</td>
-                            <td className="py-2 px-3 text-right text-muted">—</td>
+                            <td className="py-2 px-3 text-right text-muted">{formatQuantity(displayOriginalQty)}</td>
                             <td className="py-2 px-3 text-right">{formatQuantity(displayQty)}</td>
                             <td className="py-2 px-3 text-right">
                               <div className={`flex flex-col items-end ${vals.className}`}>
