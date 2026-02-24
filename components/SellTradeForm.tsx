@@ -60,6 +60,7 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
   const [allocationError, setAllocationError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [lotsReloadToken, setLotsReloadToken] = useState(0);
 
   // Sorting state
   const [lotSortHistory, setLotSortHistory] = useState<SortState<LotSortKey>>([
@@ -249,7 +250,7 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
       } catch (err: any) { setError(err.message); } finally { setLoadingLots(false); }
     }
     loadLots();
-  }, [selectedTicker, activePortfolioId]);
+  }, [selectedTicker, activePortfolioId, lotsReloadToken]);
 
   useEffect(() => { validateAllocations(); }, [allocations, openLots, unit, price, allocationPrices]);
 
@@ -415,11 +416,10 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
       setDate(localDate.toISOString().split('T')[0]);
       setFees('');
       setNotes('');
-      setOpenLots(null);
-      setMaxSellQty(null);
       setAllocations({});
       setAllocationPrices({});
       setAllocationError(null);
+      setLotsReloadToken((prev) => prev + 1);
 
       router.refresh();
     } catch (err: any) {
