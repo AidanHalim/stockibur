@@ -409,7 +409,6 @@ export default function SellTradeForm({ initialTicker = '' }: Props) {
 
       setSuccess('Sell trades added and allocated successfully.');
 
-      setSelectedTicker('');
       setPrice('');
       const now = new Date();
       const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
