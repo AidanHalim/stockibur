@@ -4,7 +4,6 @@ A precision portfolio tracker that calculates profit and loss at the individual 
 
 **Live demo:** [stockibur.vercel.app](https://stockibur.vercel.app)
 
-<!-- Replace the line below with a real screenshot: drop an image in the repo (e.g. /public/screenshot.png) and update the path -->
 ![Stockibur dashboard](./public/stockibur-preview.png)
 
 ## The problem
@@ -12,6 +11,8 @@ A precision portfolio tracker that calculates profit and loss at the individual 
 Most portfolio trackers calculate profit and loss using **average cost basis**: they blend all your purchases of a stock into a single average price. That's simple, but it hides what actually happened. If you bought shares at several different prices over time and then sold some, average cost basis can't tell you the real gain or loss on the specific shares you sold.
 
 Stockibur solves this with **per-lot allocation**. Every purchase is tracked as its own lot, and when you sell, you choose exactly which lot the sale draws from. The result is precise, true-to-reality profit and loss for every position, the way it actually occurred rather than an approximation.
+
+![Stockibur per-lot allocation](./public/stockibur-preview2.png)
 
 ## Features
 
