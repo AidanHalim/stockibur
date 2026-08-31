@@ -32,9 +32,13 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
+
+# docker-compose's Postgres data volume (see docker-compose.yml)
+/data
 
 # typescript
 *.tsbuildinfo

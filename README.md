@@ -27,7 +27,7 @@ Stockibur solves this with **per-lot allocation**. Every purchase is tracked as 
 - **Framework:** Next.js (App Router)
 - **Language:** TypeScript
 - **Database / ORM:** Prisma
-- **Deployment:** Vercel
+- **Deployment:** Vercel (see [docs/NAS_DEPLOYMENT.md](./docs/NAS_DEPLOYMENT.md) for self-hosting on a Synology NAS instead)
 
 ## Running locally
 
