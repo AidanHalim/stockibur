@@ -15,35 +15,54 @@ Pieces involved:
 
 - DSM 7.2+ with **Container Manager** installed (Package Center).
 - Admin access to your router (for port forwarding).
-- `psql`/`pg_dump` available somewhere (your PC, or run it via `npx`/Docker - see step 1).
+- Docker available on your PC to run `pg_dump`/`pg_restore` in a throwaway
+  container (see step 1) - no local Postgres client install needed.
 
 ---
 
 ## 1. Export your data from Supabase
 
-Use Supabase's **direct** connection string, not the pgbouncer pooler one (port
-`6543`) your app currently uses - `pg_dump` wants a plain session connection.
+Use the **Session pooler** connection string, not the **Transaction pooler**
+one (port `6543`) your app currently uses in `DATABASE_URL` - `pg_dump` needs
+a plain session connection, which the transaction pooler doesn't give it
+(confirmed: dumping through 6543 fails outright). The Session pooler runs on
+the same pooler host, just port `5432`, and works fine.
 
-1. In the Supabase dashboard: **Project Settings → Database → Connection string**,
-   copy the "URI" under **Direct connection** (port `5432`, not the "Transaction
-   pooler" one).
-2. Run a full dump (do this from your PC, wherever `pg_dump` is available):
+1. In the Supabase dashboard: **Project Settings → Database → Connection
+   string**, copy the "URI" under **Session pooler** (port `5432`). It looks
+   like `postgresql://postgres.<project-ref>:<password>@<pooler-host>:5432/postgres`.
+   (The "Direct connection" option works too if you have it, but the Session
+   pooler is guaranteed reachable since it's the same host your app already
+   uses.)
+2. **Match your `pg_dump` version to your Supabase Postgres version**, or
+   the dump aborts immediately with a "server version mismatch" error. Check
+   yours in the dashboard (**Project Settings → Infrastructure**) - it was
+   Postgres 17 as of writing this, hence `postgres:17-alpine` below; adjust
+   if yours differs.
+3. Only dump the `public` schema - Supabase's own `auth`/`storage`/`realtime`/
+   `vault` schemas are its own infrastructure (this app has its own custom
+   login, not Supabase Auth) and won't restore cleanly onto a plain Postgres
+   container anyway.
 
+   Run this from your PC (no local `pg_dump` install needed - it runs inside
+   a throwaway container):
    ```bash
-   pg_dump "postgresql://postgres:<password>@db.<project-ref>.supabase.co:5432/postgres" \
-     --format=custom --no-owner --no-acl \
-     --file=stockibur_backup.dump
+   docker run --rm postgres:17-alpine pg_dump \
+     "postgresql://postgres.<project-ref>:<password>@<pooler-host>:5432/postgres" \
+     --schema=public --format=custom --no-owner --no-acl \
+     > stockibur_backup.dump
    ```
-
    `--no-owner --no-acl` avoids restore errors about Supabase-specific roles
    your NAS's Postgres won't have.
-3. Copy `stockibur_backup.dump` to the NAS (e.g. via File Station, or `scp`).
-
-If you don't have `pg_dump` installed locally, run it via Docker instead:
-```bash
-docker run --rm postgres:15-alpine pg_dump "postgresql://postgres:<password>@db.<project-ref>.supabase.co:5432/postgres" \
-  --format=custom --no-owner --no-acl > stockibur_backup.dump
-```
+4. Sanity-check it before moving on - list the contents without restoring
+   anything:
+   ```bash
+   docker run --rm -v "$(pwd):/dump" postgres:17-alpine \
+     pg_restore --list /dump/stockibur_backup.dump | grep "TABLE public"
+   ```
+   You should see exactly your six Prisma models: `User`, `Trade`,
+   `LotMatch`, `Portfolio`, `TickerPrice`, `PasswordResetToken`.
+5. Copy `stockibur_backup.dump` to the NAS (e.g. via File Station, or `scp`).
 
 ---
 
